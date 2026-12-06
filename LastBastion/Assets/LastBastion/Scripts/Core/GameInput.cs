@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 namespace LastBastion
 {
     /// <summary>Keys the game listens for.</summary>
-    public enum GKey { W, A, S, D, Up, Down, Left, Right, Space, Escape, Q, F, H, E, R, M, Digit1, Digit2, Digit3, Digit4, F9, F10 }
+    public enum GKey { W, A, S, D, Up, Down, Left, Right, Space, Escape, Q, F, H, E, R, M, Digit1, Digit2, Digit3, Digit4, Digit5, T, G, F9, F10 }
 
     /// <summary>
     /// Thin input wrapper so the game runs whether the project uses the old Input Manager,
@@ -39,6 +39,9 @@ namespace LastBastion
                 case GKey.Digit2: return KeyCode.Alpha2;
                 case GKey.Digit3: return KeyCode.Alpha3;
                 case GKey.Digit4: return KeyCode.Alpha4;
+                case GKey.Digit5: return KeyCode.Alpha5;
+                case GKey.T: return KeyCode.T;
+                case GKey.G: return KeyCode.G;
                 case GKey.F9: return KeyCode.F9;
                 case GKey.F10: return KeyCode.F10;
             }
@@ -79,6 +82,9 @@ namespace LastBastion
                 case GKey.Digit2: return Key.Digit2;
                 case GKey.Digit3: return Key.Digit3;
                 case GKey.Digit4: return Key.Digit4;
+                case GKey.Digit5: return Key.Digit5;
+                case GKey.T: return Key.T;
+                case GKey.G: return Key.G;
                 case GKey.F9: return Key.F9;
                 case GKey.F10: return Key.F10;
             }

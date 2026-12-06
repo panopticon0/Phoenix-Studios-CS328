@@ -32,6 +32,9 @@ namespace LastBastion
 
         public LevelDef Level { get; private set; }
         public PathRoute Route { get; private set; }
+        /// <summary>Second road (Siege of the Bastion), or null.</summary>
+        public PathRoute Route2 { get; private set; }
+        public readonly List<PathRoute> Routes = new List<PathRoute>();
         public readonly List<Enemy> Enemies = new List<Enemy>();
         public readonly List<Tower> Towers = new List<Tower>();
         public readonly List<BuildPlot> Plots = new List<BuildPlot>();
@@ -42,7 +45,33 @@ namespace LastBastion
         public Hero HeroUnit { get; private set; }
         public Rockslide Cliff { get; private set; }
         public AshStorm Storm { get; private set; }
+        public Portcullis Portcullis { get; private set; }
+        public SiegeBarrage Barrage { get; private set; }
+        public StormSpire Spire { get; private set; }
         public Camera Cam { get; private set; }
+        /// <summary>Distance from p to the nearest road.</summary>
+        public float RoadDistance(Vector2 p)
+        {
+            float best = float.MaxValue;
+            foreach (var r in Routes) best = Mathf.Min(best, r.DistanceTo(p));
+            return best;
+        }
+
+        /// <summary>The closest road point to p (and the road direction there).</summary>
+        public Vector2 NearestRoadPoint(Vector2 p, out Vector2 dir)
+        {
+            Vector2 best = p;
+            dir = Vector2.right;
+            float bestD = float.MaxValue;
+            foreach (var r in Routes)
+            {
+                float along = r.ProjectDistance(p);
+                Vector2 q = r.PositionAt(along);
+                float d = (q - p).sqrMagnitude;
+                if (d < bestD) { bestD = d; best = q; dir = r.DirectionAt(along); }
+            }
+            return best;
+        }
         public CameraController CamCtl { get; private set; }
         public Enemy Boss { get; private set; }
         public TutorialDirector Tutorial { get; private set; }
@@ -62,6 +91,8 @@ namespace LastBastion
         public int Kills { get; private set; }
         public int StarsEarned { get; private set; }
         public int PowerCharges { get; private set; }
+        public int ReinforceCharges { get; private set; }
+        public float ReinforcePulse { get; private set; }
         public float GoldPulse { get; private set; }
         public float PowerPulse { get; private set; }
 
@@ -78,6 +109,7 @@ namespace LastBastion
         // Bloons-style placement
         public bool Placing { get; private set; }
         public bool PlacingPower { get; private set; }
+        public bool PlacingReinforce { get; private set; }
         public TowerType PlacingType { get; private set; }
         public bool PlacementValid { get; private set; }
         public string PlacementReason { get; private set; }
@@ -92,6 +124,10 @@ namespace LastBastion
         public string NextWavePreview => WaveNumber < WaveCount ? Level.Waves[WaveNumber].Summary() : "";
         public bool NextWaveIsBoss => WaveNumber < WaveCount && Level.Waves[WaveNumber].HasBoss;
         public bool Marsh => Level != null && Level.Theme == LevelTheme.Marsh;
+        public bool Siege => Level != null && Level.Theme == LevelTheme.Siege;
+        /// <summary>True while enemies are on the field or still spawning.</summary>
+        public bool WaveActive => State == GameState.Playing && WaveNumber > 0 && (!WaveCountdown || Enemies.Count > 0);
+        public Vector2 ReinforceIconGui = new Vector2(1800f, 700f);
         string BattleTrack => Marsh ? Music.Marsh : Music.Battle;
 
         public static readonly Rect MapBounds = new Rect(-20f, -12f, 40f, 24f);
@@ -100,6 +136,7 @@ namespace LastBastion
 
         int activeSpawners;
         bool ventTipShown, heroTipShown, stormTipShown, rockTipShown, interruptTipShown, shardTipShown;
+        bool barrageTipShown, gateTipShown, spireTipShown, spireHeroTipShown, chainTipShown;
         Transform world;
         SpriteRenderer gateFlash;
         Transform ghost;
@@ -127,6 +164,12 @@ namespace LastBastion
             CamCtl.Init(Cam, MapBounds);
 
             Route = new PathRoute(Level.Path);
+            Routes.Add(Route);
+            if (Level.Path2 != null)
+            {
+                Route2 = new PathRoute(Level.Path2);
+                Routes.Add(Route2);
+            }
             BuildMap();
             int heroId = Level.IsTutorial ? HeroData.AldricId : GameSession.SelectedHero;
             HeroUnit = Hero.Create(world, Level.HeroStart, Level.HeroRespawn, HeroData.Get(heroId));
@@ -134,6 +177,7 @@ namespace LastBastion
             Gold = Level.StartGold;
             MaxLives = Lives = GameSession.StartLives;
             PowerCharges = Balance.DragonfireStartCharges;
+            ReinforceCharges = Level.HasReinforcements ? Balance.ReinforceStartCharges : 0;
             WaveNumber = 0;
             WaveCountdown = true;
             NextWaveTimer = Balance.FirstWaveDelay;
@@ -145,6 +189,10 @@ namespace LastBastion
             if (Level.IsTutorial)
             {
                 Tutorial = gameObject.AddComponent<TutorialDirector>();
+            }
+            else if (Siege)
+            {
+                Announce(Level.Name, "Both armies are at our walls, on TWO roads. Use every tower: each one is strong against different foes. Drop the War Portcullis (G) when they mass at the gate.", "Captain Brand", Palette.Magic, 10f);
             }
             else if (Marsh)
             {
@@ -161,13 +209,13 @@ namespace LastBastion
         void BuildMap()
         {
             Random.InitState(1107 + Level.Id);
-            bool marsh = Marsh;
-            Color groundC = marsh ? Palette.Hex("#26332C") : Palette.Ground;
-            Color patchC = marsh ? new Color(0.08f, 0.13f, 0.11f, 0.5f) : new Color(0.12f, 0.09f, 0.07f, 0.45f);
-            Color glowC = marsh ? new Color(0.45f, 0.95f, 0.55f, 0.13f) : new Color(0.9f, 0.35f, 0.1f, 0.18f);
-            Color roadEdgeC = marsh ? Palette.Hex("#3A3226") : Palette.RoadEdge;
-            Color roadC = marsh ? Palette.Hex("#5E5040") : Palette.Road;
-            Color pebbleC = marsh ? new Color(0.3f, 0.27f, 0.2f, 0.6f) : new Color(0.45f, 0.36f, 0.27f, 0.6f);
+            bool marsh = Marsh, siege = Siege;
+            Color groundC = marsh ? Palette.Hex("#26332C") : siege ? Palette.Hex("#3A3532") : Palette.Ground;
+            Color patchC = marsh ? new Color(0.08f, 0.13f, 0.11f, 0.5f) : siege ? new Color(0.1f, 0.09f, 0.1f, 0.45f) : new Color(0.12f, 0.09f, 0.07f, 0.45f);
+            Color glowC = marsh ? new Color(0.45f, 0.95f, 0.55f, 0.13f) : siege ? new Color(0.55f, 0.4f, 0.9f, 0.12f) : new Color(0.9f, 0.35f, 0.1f, 0.18f);
+            Color roadEdgeC = marsh ? Palette.Hex("#3A3226") : siege ? Palette.Hex("#4A4440") : Palette.RoadEdge;
+            Color roadC = marsh ? Palette.Hex("#5E5040") : siege ? Palette.Hex("#7A706A") : Palette.Road;
+            Color pebbleC = marsh ? new Color(0.3f, 0.27f, 0.2f, 0.6f) : siege ? new Color(0.4f, 0.38f, 0.36f, 0.6f) : new Color(0.45f, 0.36f, 0.27f, 0.6f);
             Art.Make("ground", world, Art.Square, groundC, Vector2.zero, new Vector2(MapBounds.width + 4f, MapBounds.height + 4f), 0);
             for (int i = 0; i < 26; i++)
             {
@@ -178,56 +226,76 @@ namespace LastBastion
             for (int i = 0; i < 14; i++)
             {
                 Vector2 p = new Vector2(Random.Range(-19f, 19f), Random.Range(-11f, 11f));
-                if (Route.DistanceTo(p) < 2f) continue;
+                if (RoadDistance(p) < 2f) continue;
                 Art.Make(marsh ? "wisp" : "emberPatch", world, Art.Glow, glowC, p, Vector2.one * Random.Range(1.5f, 3f), 1);
             }
 
-            var pts = Level.Path;
-            // Build zone: a faint band along the road shows where towers can go.
-            for (int i = 1; i < pts.Length; i++)
+            foreach (var route in Routes)
             {
-                Vector2 a = pts[i - 1], b = pts[i];
-                Vector2 dir = (b - a).normalized;
-                Art.Segment("buildZone", world, a - dir * Balance.MaxRoadDistance, b + dir * Balance.MaxRoadDistance, Balance.MaxRoadDistance * 2f, new Color(0.9f, 0.6f, 0.3f, 0.035f), 1);
+                var pts = route.Points;
+                // Build zone: a faint band along the road shows where towers can go.
+                for (int i = 1; i < pts.Length; i++)
+                {
+                    Vector2 a = pts[i - 1], b = pts[i];
+                    Vector2 dir = (b - a).normalized;
+                    Art.Segment("buildZone", world, a - dir * Balance.MaxRoadDistance, b + dir * Balance.MaxRoadDistance, Balance.MaxRoadDistance * 2f, new Color(0.9f, 0.6f, 0.3f, 0.035f), 1);
+                }
+                for (int i = 1; i < pts.Length; i++)
+                {
+                    Vector2 a = pts[i - 1], b = pts[i];
+                    Vector2 dir = (b - a).normalized;
+                    Art.Segment("roadEdge", world, a - dir * 1f, b + dir * 1f, 2.1f, roadEdgeC, 2);
+                }
             }
-            for (int i = 1; i < pts.Length; i++)
+            foreach (var route in Routes)
             {
-                Vector2 a = pts[i - 1], b = pts[i];
-                Vector2 dir = (b - a).normalized;
-                Art.Segment("roadEdge", world, a - dir * 1f, b + dir * 1f, 2.1f, roadEdgeC, 2);
-            }
-            for (int i = 1; i < pts.Length; i++)
-            {
-                Vector2 a = pts[i - 1], b = pts[i];
-                Vector2 dir = (b - a).normalized;
-                Art.Segment("road", world, a - dir * 0.8f, b + dir * 0.8f, 1.7f, roadC, 3);
-            }
-            for (float d = 0f; d < Route.Length; d += 0.9f)
-            {
-                Vector2 p = Route.PositionAt(d) + Random.insideUnitCircle * 0.55f;
-                Art.Make("pebble", world, Art.Circle, pebbleC, p, Vector2.one * Random.Range(0.08f, 0.18f), 3);
-            }
-            // Direction arrows on the road so new players see where orcs go
-            for (float d = 3f; d < Route.Length - 2f; d += 6f)
-            {
-                Vector2 p = Route.PositionAt(d), dir = Route.DirectionAt(d);
-                Art.Make("roadArrow", world, Art.Triangle, new Color(0.35f, 0.26f, 0.18f, 0.6f), p, new Vector2(0.45f, 0.5f), 3, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg - 90f);
+                var pts = route.Points;
+                for (int i = 1; i < pts.Length; i++)
+                {
+                    Vector2 a = pts[i - 1], b = pts[i];
+                    Vector2 dir = (b - a).normalized;
+                    Art.Segment("road", world, a - dir * 0.8f, b + dir * 0.8f, 1.7f, roadC, 3);
+                }
+                for (float d = 0f; d < route.Length; d += 0.9f)
+                {
+                    Vector2 p = route.PositionAt(d) + Random.insideUnitCircle * 0.55f;
+                    Art.Make("pebble", world, Art.Circle, pebbleC, p, Vector2.one * Random.Range(0.08f, 0.18f), 3);
+                }
+                // Direction arrows on the road so new players see where enemies go
+                for (float d = 3f; d < route.Length - 2f; d += 6f)
+                {
+                    Vector2 p = route.PositionAt(d), dir = route.DirectionAt(d);
+                    Art.Make("roadArrow", world, Art.Triangle, new Color(0.35f, 0.26f, 0.18f, 0.6f), p, new Vector2(0.45f, 0.5f), 3, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg - 90f);
+                }
             }
 
             if (marsh) BuildMarshDecor();
-            for (int i = 0; i < (marsh ? 25 : 70); i++)
+            if (siege) BuildSiegeDecor();
+            for (int i = 0; i < (marsh ? 25 : siege ? 40 : 70); i++)
             {
                 Vector2 p = new Vector2(Random.Range(-19.5f, 19.5f), Random.Range(-11.5f, 11.5f));
-                if (Route.DistanceTo(p) < 1.6f || Vector2.Distance(p, Level.Gate) < 3f) continue;
+                if (RoadDistance(p) < 1.6f || Vector2.Distance(p, Level.Gate) < 3f) continue;
+                if (!Clear(p, 1.6f)) continue;
                 if (Level.HasRockslide && (PathRoute.DistanceToSegment(p, Level.SlideFrom, Level.SlideTo) < 1.3f || Vector2.Distance(p, Level.CliffPosition) < 2.5f)) continue;
                 float s = Random.Range(0.25f, 0.9f);
                 Art.Make("rockShadow", world, Art.Circle, new Color(0f, 0f, 0f, 0.3f), p + new Vector2(0.06f, -0.08f), new Vector2(s * 1.1f, s * 0.8f), 1);
                 Art.Make("rock", world, Art.Circle, Color.Lerp(Palette.Rock, Palette.StoneDark, Random.value), p, new Vector2(s, s * 0.8f), 1);
             }
 
-            // Cave where the Warhost emerges
-            Vector2 cave = pts[0];
-            if (marsh)
+            // Where the enemy emerges (one per road)
+            foreach (var route in Routes)
+            {
+            Vector2 cave = route.Points[0];
+            if (siege)
+            {
+                // The Hollow Host's siege camp: tents, a trebuchet and a sickly glow
+                Art.Make("campGlow", world, Art.Glow, new Color(0.6f, 0.4f, 1f, 0.4f), cave + Vector2.left * 1.2f, new Vector2(5f, 5f), 4);
+                Art.Make("tent", world, Art.Triangle, Palette.Hex("#4A3A2E"), cave + new Vector2(-1.8f, 0.9f), new Vector2(1.6f, 1.3f), 5);
+                Art.Make("tent", world, Art.Triangle, Palette.Hex("#3A3030"), cave + new Vector2(-1.6f, -1.1f), new Vector2(1.4f, 1.2f), 5);
+                Art.Make("trebuchetArm", world, Art.Square, Palette.Hex("#5A3A22"), cave + new Vector2(-2.6f, 0f), new Vector2(2.2f, 0.16f), 6, 35f);
+                Art.Make("trebuchetBase", world, Art.Square, Palette.Hex("#4A2E1A"), cave + new Vector2(-2.6f, -0.2f), new Vector2(0.9f, 0.5f), 6);
+            }
+            else if (marsh)
             {
                 // A sunken crypt the dead crawl out of
                 Art.Make("cryptGlow", world, Art.Glow, new Color(0.4f, 1f, 0.5f, 0.45f), cave + Vector2.left * 1.2f, new Vector2(5f, 5f), 4);
@@ -240,11 +308,15 @@ namespace LastBastion
                 Art.Make("caveGlow", world, Art.Glow, new Color(0.8f, 0.2f, 0.1f, 0.5f), cave + Vector2.left * 1.2f, new Vector2(5f, 5f), 4);
                 Art.Make("cave", world, Art.Circle, Palette.Hex("#120D0B"), cave + Vector2.left * 1.6f, new Vector2(3.4f, 3.4f), 5);
             }
+            }
 
             // Hazards
             foreach (var v in Level.Vents) Vents.Add(EmberVent.Create(world, v));
             if (Level.HasRockslide) Cliff = Rockslide.Create(world, Level.CliffPosition, Level.SlideFrom, Level.SlideTo);
             if (Level.HasAshStorm) Storm = AshStorm.Create(world);
+            if (Level.HasPortcullis) Portcullis = Portcullis.Create(world, Level.PortcullisPosition);
+            if (Level.HasBarrage) Barrage = SiegeBarrage.Create(world);
+            if (Level.HasSpire) Spire = StormSpire.Create(world, Level.SpirePosition);
 
             // Placement ghost
             ghost = new GameObject("PlacementGhost").transform;
@@ -274,7 +346,9 @@ namespace LastBastion
 
         bool Clear(Vector2 p, float roadGap)
         {
-            if (Route.DistanceTo(p) < roadGap || Vector2.Distance(p, Level.Gate) < 3.5f) return false;
+            if (RoadDistance(p) < roadGap || Vector2.Distance(p, Level.Gate) < 3.5f) return false;
+            if (Level.HasSpire && Vector2.Distance(p, Level.SpirePosition) < 2.2f) return false;
+            if (Level.HasPortcullis && Vector2.Distance(p, Level.PortcullisPosition) < 2.6f) return false;
             if (Level.HasRockslide && (PathRoute.DistanceToSegment(p, Level.SlideFrom, Level.SlideTo) < 1.6f || Vector2.Distance(p, Level.CliffPosition) < 2.6f)) return false;
             foreach (var v in Level.Vents) if (Vector2.Distance(p, v) < 2.2f) return false;
             return true;
@@ -300,7 +374,7 @@ namespace LastBastion
             for (int i = 0; i < 26; i++)
             {
                 Vector2 p = new Vector2(Random.Range(-19f, 19f), Random.Range(-11f, 11f));
-                float road = Route.DistanceTo(p);
+                float road = RoadDistance(p);
                 if (road > 7f || !Clear(p, 1.6f)) continue;
                 Art.Make("graveShadow", world, Art.Square, new Color(0f, 0f, 0f, 0.35f), p + new Vector2(0.06f, -0.1f), new Vector2(0.5f, 0.66f), 1);
                 Art.Make("grave", world, Art.Square, Palette.Hex("#6E7472"), p, new Vector2(0.46f, 0.62f), 1);
@@ -319,11 +393,41 @@ namespace LastBastion
             }
         }
 
-        /// <summary>Spawn an enemy part-way along the road (Necromancer skeletons, Bone Golem shards, Abomination ghouls).</summary>
-        public Enemy SpawnAt(EnemyType type, float distance, int wave, bool summoned)
+        /// <summary>Siege of the Bastion scenery: broken walls, craters, burning debris and banners.</summary>
+        void BuildSiegeDecor()
+        {
+            for (int i = 0; i < 14; i++)
+            {
+                Vector2 p = new Vector2(Random.Range(-19f, 16f), Random.Range(-11f, 11f));
+                if (!Clear(p, 2f)) continue;
+                float s = Random.Range(1.2f, 2.4f);
+                Art.Make("craterRim", world, Art.Circle, Palette.Hex("#2A2624"), p, new Vector2(s * 1.1f, s * 0.8f), 1);
+                Art.Make("crater", world, Art.Circle, Palette.Hex("#1E1A18"), p, new Vector2(s * 0.8f, s * 0.55f), 1);
+                if (Random.value < 0.4f) Art.Make("embers", world, Art.Glow, new Color(1f, 0.45f, 0.15f, 0.3f), p, Vector2.one * s, 1);
+            }
+            for (int i = 0; i < 12; i++)
+            {
+                Vector2 p = new Vector2(Random.Range(-19f, 15f), Random.Range(-11f, 11f));
+                if (!Clear(p, 1.8f)) continue;
+                float rot = Random.Range(-30f, 30f);
+                Art.Make("wallShadow", world, Art.Square, new Color(0f, 0f, 0f, 0.35f), p + new Vector2(0.08f, -0.12f), new Vector2(1.8f, 0.55f), 1, rot);
+                Art.Make("brokenWall", world, Art.Square, Palette.Hex("#7A7068"), p, new Vector2(1.7f, 0.5f), 2, rot);
+                Art.Make("brokenTop", world, Art.Square, Palette.Hex("#5A524C"), p + new Vector2(0.3f, 0f), new Vector2(0.5f, 0.5f), 2, rot);
+            }
+            for (int i = 0; i < 8; i++)
+            {
+                Vector2 p = new Vector2(Random.Range(-17f, 14f), Random.Range(-10f, 10f));
+                if (!Clear(p, 2f)) continue;
+                Art.Make("bannerPole", world, Art.Square, Palette.Hex("#4A3020"), p, new Vector2(0.07f, 1f), 2);
+                Art.Make("banner", world, Art.Triangle, Random.value < 0.5f ? Palette.Hex("#2F5FA8") : Palette.Hex("#B0301E"), p + new Vector2(0.2f, 0.32f), new Vector2(0.36f, 0.34f), 2, -90f);
+            }
+        }
+
+        /// <summary>Spawn an enemy part-way along a road (Necromancer skeletons, Bone Golem shards, Phylacteries...).</summary>
+        public Enemy SpawnAt(EnemyType type, float distance, int wave, bool summoned, PathRoute route = null)
         {
             if (State == GameState.Victory || State == GameState.Defeat) return null;
-            var e = Enemy.Create(type, world, Route, wave);
+            var e = Enemy.Create(type, world, route ?? Route, wave);
             e.PlaceAt(distance, summoned);
             Enemies.Add(e);
             return e;
@@ -337,7 +441,7 @@ namespace LastBastion
         {
             reason = "";
             if (!BuildBounds.Contains(p)) { reason = "Can't build here"; return false; }
-            float road = Route.DistanceTo(p);
+            float road = RoadDistance(p);
             if (road < Balance.MinRoadDistance) { reason = "Can't build on the road"; return false; }
             if (road > Balance.MaxRoadDistance) { reason = "Too far from the road"; return false; }
             foreach (var v in Vents)
@@ -348,6 +452,8 @@ namespace LastBastion
                 if (Cliff.HitTest(p)) { reason = "Can't build on the cliff"; return false; }
             }
             if (Vector2.Distance(p, Level.Gate) < 2.5f) { reason = "Too close to the gate"; return false; }
+            if (Spire != null && Vector2.Distance(p, Spire.Position) < 1.5f) { reason = "That's the Storm Spire"; return false; }
+            if (Portcullis != null && Vector2.Distance(p, Portcullis.Position) < 2.2f) { reason = "Too close to the portcullis"; return false; }
             foreach (var plot in Plots)
             {
                 if (plot == null) continue;
@@ -368,6 +474,7 @@ namespace LastBastion
             }
             GoldPulse = Mathf.Max(0f, GoldPulse - udt * 3f);
             PowerPulse = Mathf.Max(0f, PowerPulse - udt * 2f);
+            ReinforcePulse = Mathf.Max(0f, ReinforcePulse - udt * 2f);
 
             HandleInput();
 
@@ -413,8 +520,10 @@ namespace LastBastion
                 AddPopup(Level.Gate + Vector2.up * 2.5f, "+" + bonus + " gold (early call)", Palette.Gold);
             }
             if (WaveNumber > 0) AddGold(Balance.WaveBounty(WaveNumber));
+            if (WaveNumber > 0 && WaveNumber % 5 == 0 && Level.HasReinforcements) AddReinforceCharge("Wave " + WaveNumber + " held");
 
             WaveNumber++;
+            foreach (var t in Towers) if (t != null) t.OnWaveStarted();
             WaveCountdown = false;
             AudioManager.Play(Sfx.Horn, 0.7f);
             var wave = Level.Waves[WaveNumber - 1];
@@ -436,7 +545,7 @@ namespace LastBastion
             for (int i = 0; i < g.Count; i++)
             {
                 if (State == GameState.Victory || State == GameState.Defeat) break;
-                SpawnEnemy(g.Type, wave);
+                SpawnEnemy(g.Type, wave, g.Lane);
                 if (i < g.Count - 1) yield return new WaitForSeconds(g.Interval);
             }
             activeSpawners--;
@@ -451,9 +560,9 @@ namespace LastBastion
             }
         }
 
-        Enemy SpawnEnemy(EnemyType type, int wave)
+        Enemy SpawnEnemy(EnemyType type, int wave, int lane)
         {
-            var e = Enemy.Create(type, world, Route, wave);
+            var e = Enemy.Create(type, world, lane == 1 && Route2 != null ? Route2 : Route, wave);
             Enemies.Add(e);
             if (e.IsBoss)
             {
@@ -474,7 +583,12 @@ namespace LastBastion
                 Announce("BOSS: " + def.Name, def.Intro, "Captain Brand", Palette.Bad, 9f);
                 if (CamCtl != null) CamCtl.Shake(0.6f, 0.25f);
             }
-            else Announce("New enemy: " + def.Name, def.Intro, "Captain Brand", Palette.Ember, 8f);
+            else
+            {
+                string body = def.Intro;
+                if (!body.Contains("1.5x") && !body.Contains("0.6x")) body += " (" + EnemyData.CounterHint(def.Class) + ")";
+                Announce("New enemy: " + def.Name, body, "Captain Brand", Palette.Ember, 8f);
+            }
         }
 
         // ------------------------------------------------------------------ Events
@@ -484,6 +598,8 @@ namespace LastBastion
             Enemies.Remove(e);
             Kills++;
             int gold = e.Summoned ? 1 : e.Def.Gold;
+            foreach (var t in Towers)
+                if (t != null && t.RoyalMint && (t.Position - e.Position).sqrMagnitude <= t.AuraRadius * t.AuraRadius) { gold += 1; break; }
             AddGold(gold);
             AddPopup(e.Position + Vector2.up * 0.4f, "+" + gold, Palette.Gold);
             if (e.LastTowerHit != null) e.LastTowerHit.AddKill();
@@ -508,17 +624,24 @@ namespace LastBastion
 
             if (e == Boss)
             {
-                Boss = null;
-                AudioManager.PlayMusic(BattleTrack);
-                Announce(e.Def.Name + " has fallen!", "Finish off the rest of the wave!", "Captain Brand", Palette.Good, 5f);
+                Boss = OtherBoss(e);
+                if (Boss == null) AudioManager.PlayMusic(BattleTrack);
+                Announce(e.Def.Name + " has fallen!", Boss != null ? Boss.Def.Name + " still stands!" : "Finish off the rest of the wave!", "Captain Brand", Palette.Good, 5f);
                 if (CamCtl != null) CamCtl.Shake(0.5f, 0.3f);
             }
+        }
+
+        Enemy OtherBoss(Enemy except)
+        {
+            foreach (var o in Enemies)
+                if (o != null && o != except && o.Alive && o.IsBoss) return o;
+            return null;
         }
 
         public void EnemyReachedGate(Enemy e)
         {
             Enemies.Remove(e);
-            if (e == Boss) { Boss = null; AudioManager.PlayMusic(BattleTrack); }
+            if (e == Boss) { Boss = OtherBoss(e); if (Boss == null) AudioManager.PlayMusic(BattleTrack); }
             if (State != GameState.Playing) return;
             Lives = Mathf.Max(0, Lives - e.Def.LifeCost);
             AddPopup(Level.Gate + Vector2.up * 1.5f, "-" + e.Def.LifeCost + (e.Def.LifeCost == 1 ? " life" : " lives"), Palette.Bad);
@@ -553,6 +676,7 @@ namespace LastBastion
         {
             InterruptCount++;
             AddPopup(e.Position + Vector2.up * 0.9f, "INTERRUPTED! +25% damage taken", Palette.Interrupt);
+            if (Level.HasReinforcements) AddReinforceCharge("Interrupt");
             if (CamCtl != null) CamCtl.Shake(0.25f, 0.15f);
             if (interruptTipShown) return;
             interruptTipShown = true;
@@ -581,6 +705,64 @@ namespace LastBastion
             stormTipShown = true;
             if (Marsh) Announce("Marsh Fog rolling in!", "Towers inside the fog lose 40% range until it passes. Spread your defenses out.", "Captain Brand", Palette.Ash, 7f);
             else Announce("Ash Storm rolling in!", "Towers inside the grey cloud lose 40% range until it passes. Spread your defenses out.", "Captain Brand", Palette.Ash, 7f);
+        }
+
+        public void OnBarrage()
+        {
+            if (barrageTipShown) return;
+            barrageTipShown = true;
+            Announce("Siege Barrage incoming!", "Their trebuchets are aiming at your towers and your hero: red rings show where the stones land. Move your hero out. Towers hit are knocked out for 4s (a Bannerhall's Warding Sigil protects them).", "Captain Brand", Palette.Bad, 8f);
+        }
+
+        public void OnPortcullisDropped()
+        {
+            if (gateTipShown) return;
+            gateTipShown = true;
+            Announce("Portcullis down!", "Every enemy that reaches it stops and batters it for up to 8s. Hit the crowd with catapults and Dragonfire! It winches back up and resets in 35s.", "Captain Brand", Palette.HeroGlow, 7f);
+        }
+
+        public void OnSpire()
+        {
+            if (spireTipShown) return;
+            spireTipShown = true;
+            Announce("The Storm Spire stirs!", "Every 11s it strikes the creature with the MOST HEALTH near it: 220 damage and a stun that interrupts bosses. Lead the big ones past it.", "Captain Brand", Palette.Frost, 7f);
+        }
+
+        public void OnSpireTargetsHero()
+        {
+            if (spireHeroTipShown) return;
+            spireHeroTipShown = true;
+            Announce("The Spire is aiming at " + HeroUnit.Name + "!", "It strikes whoever has the most health, friend or foe. Keep your hero out of its range when the enemies near it are weak.", "Captain Brand", Palette.Bad, 7f);
+        }
+
+        public void OnTowerChained()
+        {
+            if (chainTipShown) return;
+            chainTipShown = true;
+            Announce("Soul Chains!", "Chained towers can't attack. CLICK a chained tower three times to break the chains.", "Captain Brand", Palette.Undead, 7f);
+        }
+
+        public void AddReinforceCharge(string why)
+        {
+            if (ReinforceCharges >= Balance.ReinforceMaxCharges) return;
+            ReinforceCharges++;
+            ReinforcePulse = 1f;
+            AudioManager.Play(Sfx.Horn, 0.4f);
+            AddPopup(Level.Gate + Vector2.up * 2.8f, "+1 Reinforcements (" + why + ")", Palette.Frost);
+        }
+
+        /// <summary>The nearest tower to p within range (attackersOnly skips Bannerhalls; disabled towers are skipped).</summary>
+        public Tower NearestTower(Vector2 p, float range, bool attackersOnly)
+        {
+            Tower best = null;
+            float bestD = range * range;
+            foreach (var t in Towers)
+            {
+                if (t == null || t.Disabled || (attackersOnly && t.Def.Support)) continue;
+                float d = (t.Position - p).sqrMagnitude;
+                if (d <= bestD) { bestD = d; best = t; }
+            }
+            return best;
         }
 
         public void AddGold(int amount) { Gold += amount; }
@@ -627,7 +809,7 @@ namespace LastBastion
             float bestD = r * r;
             foreach (var e in Enemies)
             {
-                if (e == null || !e.Alive || e == exclude || e.IsHidden) continue;
+                if (e == null || !e.Targetable || e == exclude || e.IsHidden) continue;
                 float d = (e.Position - p).sqrMagnitude;
                 if (d <= bestD) { bestD = d; best = e; }
             }
@@ -653,6 +835,7 @@ namespace LastBastion
             ClearSelection();
             Placing = true;
             PlacingPower = false;
+            PlacingReinforce = false;
             PlacingType = type;
             placeDrag = dragging;
             placeStartMouse = GameInput.MousePosition;
@@ -671,6 +854,25 @@ namespace LastBastion
             ClearSelection();
             Placing = true;
             PlacingPower = true;
+            PlacingReinforce = false;
+            placeDrag = dragging;
+            placeStartMouse = GameInput.MousePosition;
+            AudioManager.Play(Sfx.Click, 0.5f);
+        }
+
+        public void BeginReinforcePlacement(bool dragging)
+        {
+            if (State != GameState.Playing || !Level.HasReinforcements) return;
+            if (ReinforceCharges <= 0)
+            {
+                AudioManager.Play(Sfx.Error, 0.6f);
+                Announce("No Reinforcements ready", "Earn a call by INTERRUPTING an enemy wind-up, or by holding every fifth wave.", "", Palette.Dim, 4f);
+                return;
+            }
+            ClearSelection();
+            Placing = true;
+            PlacingPower = false;
+            PlacingReinforce = true;
             placeDrag = dragging;
             placeStartMouse = GameInput.MousePosition;
             AudioManager.Play(Sfx.Click, 0.5f);
@@ -680,6 +882,7 @@ namespace LastBastion
         {
             Placing = false;
             PlacingPower = false;
+            PlacingReinforce = false;
             if (ghost != null) ghost.gameObject.SetActive(false);
         }
 
@@ -693,6 +896,12 @@ namespace LastBastion
                 valid = WalkBounds.Contains(w);
                 if (!valid) reason = "Out of bounds";
                 radius = Balance.DragonfireRadius;
+            }
+            else if (PlacingReinforce)
+            {
+                valid = WalkBounds.Contains(w) && RoadDistance(w) <= Balance.ReinforceRoadDistance;
+                if (!valid) reason = "Drop them on a road";
+                radius = 1.2f;
             }
             else
             {
@@ -709,8 +918,9 @@ namespace LastBastion
             Color c = valid ? new Color(0.5f, 1f, 0.5f, 1f) : new Color(1f, 0.35f, 0.3f, 1f);
             ghostRange.transform.localScale = Vector3.one * radius * 2f;
             ghostRange.color = new Color(c.r, c.g, c.b, 0.7f);
-            ghostBase.enabled = ghostRoof.enabled = !PlacingPower;
+            ghostBase.enabled = ghostRoof.enabled = !PlacingPower && !PlacingReinforce;
             if (PlacingPower) ghostRange.color = valid ? new Color(1f, 0.55f, 0.15f, 0.9f) : new Color(1f, 0.35f, 0.3f, 0.7f);
+            else if (PlacingReinforce) ghostRange.color = valid ? new Color(0.55f, 0.75f, 1f, 0.9f) : new Color(1f, 0.35f, 0.3f, 0.7f);
             else
             {
                 ghostBase.color = new Color(c.r, c.g, c.b, 0.55f);
@@ -731,6 +941,11 @@ namespace LastBastion
                 PowerCharges--;
                 PowerUsed = true;
                 DragonfireStrike.Cast(w);
+            }
+            else if (PlacingReinforce)
+            {
+                ReinforceCharges--;
+                Reinforcements.Cast(w, world);
             }
             else
             {
@@ -858,6 +1073,9 @@ namespace LastBastion
             if (GameInput.KeyPressed(GKey.Digit1)) BeginPlacement(TowerType.Archer, false);
             if (GameInput.KeyPressed(GKey.Digit2)) BeginPlacement(TowerType.Catapult, false);
             if (GameInput.KeyPressed(GKey.Digit3)) BeginPlacement(TowerType.Mage, false);
+            if (GameInput.KeyPressed(GKey.Digit5)) BeginPlacement(TowerType.Support, false);
+            if (GameInput.KeyPressed(GKey.T)) BeginReinforcePlacement(false);
+            if (GameInput.KeyPressed(GKey.G) && Portcullis != null) Portcullis.Trigger();
             if (GameInput.KeyPressed(GKey.Digit4) || GameInput.KeyPressed(GKey.E)) BeginPowerPlacement(false);
             if (GameInput.KeyPressed(GKey.R) && Cliff != null) Cliff.Trigger();
 
@@ -866,6 +1084,7 @@ namespace LastBastion
             {
                 AddGold(500);
                 AddPowerCharge(1);
+                if (Level.HasReinforcements) AddReinforceCharge("debug");
                 AddPopup(Level.Gate + Vector2.up * 2.5f, "+500 gold (debug)", Palette.Gold);
             }
             if (GameInput.KeyPressed(GKey.F10)) DebugSkipToBoss();
@@ -906,8 +1125,10 @@ namespace LastBastion
             {
                 if (HeroUnit != null && HeroUnit.HitTest(w)) { SelectHero(); return; }
                 var tower = TowerAt(w);
+                if (tower != null && tower.Chained) { tower.HitChain(); return; }
                 if (tower != null) { SelectTower(tower); return; }
                 if (Cliff != null && Cliff.HitTest(w)) { Cliff.Trigger(); return; }
+                if (Portcullis != null && Portcullis.HitTest(w)) { Portcullis.Trigger(); return; }
                 if (HeroSelected && HeroUnit != null && !HeroUnit.Dead)
                 {
                     HeroUnit.MoveTo(ClampToWalk(w));
@@ -988,6 +1209,7 @@ namespace LastBastion
             NextWaveTimer = 5f;
             AddGold(1500);
             PowerCharges = Balance.DragonfireMaxCharges;
+            if (Level.HasReinforcements) ReinforceCharges = Balance.ReinforceMaxCharges;
             if (HeroUnit != null) HeroUnit.AddXp(800);
             if (Tutorial != null) Tutorial.SkipAll();
             Announce("Debug: skipping to the boss", "Wave " + (WaveNumber + 1) + " is next. +1500 gold, full Dragonfire, hero XP.", "", Palette.Dim, 5f);

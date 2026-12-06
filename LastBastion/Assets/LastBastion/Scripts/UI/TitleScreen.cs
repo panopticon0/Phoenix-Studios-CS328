@@ -95,9 +95,9 @@ namespace LastBastion
             float W = UI.W, H = UI.H;
             float left = Mathf.Max(80f, W * 0.08f);
 
-            GUI.Label(new Rect(left, 150f, 900f, 30f), "PHOENIX STUDIOS PRESENTS", UI.S(24, TextAnchor.MiddleLeft, FontStyle.Bold, Palette.Ember));
+            UI.Label(new Rect(left, 150f, 900f, 30f), "PHOENIX STUDIOS PRESENTS", UI.S(24, TextAnchor.MiddleLeft, FontStyle.Bold, Palette.Ember));
             UI.Shadowed(new Rect(left - 6f, 180f, 1100f, 160f), "LAST BASTION", UI.S(132, TextAnchor.MiddleLeft, FontStyle.Bold, Palette.Parchment), 5f);
-            GUI.Label(new Rect(left, 340f, 900f, 40f), "Hold the line. Build every tower. Save Emberfall.", UI.S(30, TextAnchor.MiddleLeft, FontStyle.Italic, Palette.Muted));
+            UI.Label(new Rect(left, 340f, 900f, 40f), "Hold the line. Build every tower. Save Emberfall.", UI.S(30, TextAnchor.MiddleLeft, FontStyle.Italic, Palette.Muted));
 
             bool prev = GUI.enabled;
             GUI.enabled = !showHowTo;
@@ -115,7 +115,7 @@ namespace LastBastion
             if (UI.Button(new Rect(left, y, 440f, 68f), "Quit", BtnKind.Normal, 26)) SceneRouter.Quit();
             GUI.enabled = prev;
 
-            GUI.Label(new Rect(left, H - 64f, 900f, 30f), "Beta build  ·  Brian Hunt, Aiden Tjahjono, Micheal Biaggini", UI.S(20, TextAnchor.MiddleLeft, FontStyle.Normal, Palette.Dim));
+            UI.Label(new Rect(left, H - 64f, 900f, 30f), "Beta build  ·  Brian Hunt, Aiden Tjahjono, Micheal Biaggini", UI.S(20, TextAnchor.MiddleLeft, FontStyle.Normal, Palette.Dim));
 
             if (showHowTo) DrawHowTo(W, H);
             UI.FrameEnd();
@@ -127,34 +127,33 @@ namespace LastBastion
             float w = Mathf.Min(1180f, W - 120f), h = 860f;
             Rect r = new Rect((W - w) * 0.5f, (H - h) * 0.5f, w, h);
             UI.Panel(r, true);
-            GUI.Label(new Rect(r.x + 40f, r.y + 28f, w - 80f, 50f), "How to Play", UI.S(44, TextAnchor.MiddleLeft, FontStyle.Bold, Palette.Parchment));
+            UI.Label(new Rect(r.x + 40f, r.y + 28f, w - 80f, 50f), "How to Play", UI.S(44, TextAnchor.MiddleLeft, FontStyle.Bold, Palette.Parchment));
 
             string goal =
-                "<b>Goal:</b> Orcs march down the road toward the Last Bastion. Every orc that reaches the gate costs lives. " +
-                "Survive all 30 waves and defeat <b>Gorruk Skullsplitter</b> to win. New? Play the <b>Training Grounds</b> tutorial first.\n\n" +
-                "<b>Build:</b> drag a tower from the shop on the right onto open ground beside the road. Defeated orcs drop gold.\n" +
-                "<b>Upgrade:</b> click a tower. Each has Power, Speed and Utility paths (one to Tier 3, a second to Tier 2) and a targeting priority.\n" +
-                "<b>Hero:</b> pick one before each battle. <b>Sir Aldric</b> blocks enemies in melee (<b>Q</b> Shield Slam); <b>Kaela Swiftwind</b> shoots from range and spots invisible foes (<b>Q</b> Pinning Volley). Right-click to move. Each level gives a hero point to spend.\n" +
-                "<b>Interrupt:</b> bosses wind up big attacks. Stun them during the wind-up to cancel it.\n" +
-                "<b>Power-up:</b> Ember Shards charge Dragonfire. Drag it onto a crowd of orcs.";
-            GUI.Label(new Rect(r.x + 40f, r.y + 96f, w - 80f, 360f), goal, UI.S(21, TextAnchor.UpperLeft, FontStyle.Normal, Palette.Muted, true));
+                "<b>Goal:</b> enemies march down the road toward the Last Bastion; each one that reaches the gate costs lives. Survive 30 waves and defeat the boss. New? Play the <b>Training Grounds</b> first.\n" +
+                "<b>Build:</b> drag towers from the shop onto open ground beside the road. <b>Counters:</b> Archers beat swift units and casters, Catapults beat hordes, Mage Towers beat armored and spectral foes. The <b>Bannerhall</b> buffs nearby towers and earns gold.\n" +
+                "<b>Upgrade:</b> click a tower: three paths (one to Tier 3, a second to Tier 2) and a targeting priority.\n" +
+                "<b>Hero:</b> pick one before each battle: <b>Sir Aldric</b> (melee blocker), <b>Kaela</b> (ranged, sees invisible) or <b>Archmage Thalor</b> (spells, buffs towers). Right-click to move, <b>Q</b> for the ability. Levels give hero points.\n" +
+                "<b>Interrupt:</b> enemies wind up big attacks. Stun them during the wind-up to cancel it.\n" +
+                "<b>Power-ups:</b> Dragonfire (Ember Shards) and Royal Reinforcements (earned by interrupts).";
+            UI.Label(new Rect(r.x + 40f, r.y + 90f, w - 80f, 372f), goal, UI.S(19, TextAnchor.UpperLeft, FontStyle.Normal, Palette.Muted, true));
 
             string[,] keys =
             {
                 { "Drag / Left click", "Build from the shop, select a tower or hero" },
-                { "Right click", "Move your hero" },
-                { "Q", "Hero ability (Shield Slam / Pinning Volley: damage + stun)" },
-                { "Space  /  4  /  R", "Next wave  /  Dragonfire  /  Rockslide" },
-                { "WASD / Arrows, Wheel", "Pan and zoom the camera (middle-drag pans too)" },
-                { "F  /  Esc  /  H  /  M", "2x speed  /  pause  /  find hero  /  mute" },
+                { "Right click  /  Q", "Move your hero  /  hero ability (damage + stun)" },
+                { "1 2 3 5", "Archer, Catapult, Mage Tower, Bannerhall" },
+                { "Space / 4 / T", "Next wave  /  Dragonfire  /  Reinforcements" },
+                { "R  /  G", "Rockslide  /  War Portcullis (Level 3)" },
+                { "F / Esc / H / M", "2x speed  /  pause  /  find hero  /  mute" },
             };
             float y = r.y + 470f;
             for (int i = 0; i < keys.GetLength(0); i++)
             {
                 Rect k = new Rect(r.x + 40f, y, 300f, 40f);
                 UI.Rounded(k, new Color(1f, 1f, 1f, 0.06f), 8f);
-                GUI.Label(k, keys[i, 0], UI.S(21, TextAnchor.MiddleCenter, FontStyle.Bold, Palette.Gold));
-                GUI.Label(new Rect(r.x + 360f, y, w - 400f, 40f), keys[i, 1], UI.S(21, TextAnchor.MiddleLeft, FontStyle.Normal, Palette.Parchment));
+                UI.Label(k, keys[i, 0], UI.S(21, TextAnchor.MiddleCenter, FontStyle.Bold, Palette.Gold));
+                UI.Label(new Rect(r.x + 360f, y, w - 400f, 40f), keys[i, 1], UI.S(21, TextAnchor.MiddleLeft, FontStyle.Normal, Palette.Parchment));
                 y += 46f;
             }
 

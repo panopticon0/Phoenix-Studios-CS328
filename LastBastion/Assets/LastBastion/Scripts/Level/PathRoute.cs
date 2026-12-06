@@ -48,6 +48,21 @@ namespace LastBastion
             return best;
         }
 
+        /// <summary>Distance along the road of the road point closest to p.</summary>
+        public float ProjectDistance(Vector2 p)
+        {
+            float best = float.MaxValue, along = 0f;
+            for (int i = 1; i < Points.Length; i++)
+            {
+                Vector2 a = Points[i - 1], b = Points[i], ab = b - a;
+                float len2 = ab.sqrMagnitude;
+                float k = len2 > 0f ? Mathf.Clamp01(Vector2.Dot(p - a, ab) / len2) : 0f;
+                float d = Vector2.Distance(p, a + ab * k);
+                if (d < best) { best = d; along = cumulative[i - 1] + Mathf.Sqrt(len2) * k; }
+            }
+            return along;
+        }
+
         public static float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b)
         {
             Vector2 ab = b - a;

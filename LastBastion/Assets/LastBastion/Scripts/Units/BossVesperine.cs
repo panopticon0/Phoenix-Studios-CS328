@@ -92,7 +92,7 @@ namespace LastBastion
             Fx.Ring(Position, new Color(0.9f, 0.88f, 0.8f, 0.9f), 0.5f, 3f, 0.5f);
             for (int i = 0; i < WallSize; i++)
             {
-                var e = lm.SpawnAt(EnemyType.Skeleton, Distance - 1.2f + i * 0.6f, SpawnWave, true);
+                var e = lm.SpawnAt(EnemyType.Skeleton, Distance - 1.2f + i * 0.6f, SpawnWave, true, path);
                 if (e != null) Fx.Burst(e.Position, new Color(0.9f, 0.88f, 0.8f, 0.8f), 0.4f, 1.3f, 0.4f);
             }
             lm.AddPopup(Position + Vector2.up * 1.3f, "BONE WALL!", Palette.Parchment);

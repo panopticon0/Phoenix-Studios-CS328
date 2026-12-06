@@ -9,6 +9,8 @@ namespace LastBastion
     /// one branch can reach Tier 3 and a second Tier 2.
     /// Beta: kill counts, sight (invisible enemies), Ash Storm range loss, Rally Cry buff,
     /// ability charge rings and sound.
+    /// Final: the counter system (1.5x / 0.6x by enemy class), the Bannerhall support tower (aura buffs,
+    /// gold income, ward), and enemy debuffs on towers: Speared, Plagued, Taunted, Soul-Chained.
     /// </summary>
     public class Tower : MonoBehaviour
     {
@@ -27,14 +29,40 @@ namespace LastBastion
         public float Splash { get; private set; }
         public DamageKind Kind { get; private set; }
         public bool SeesInvisible { get; private set; }
-        public bool Disabled => disabledTimer > 0f;
+        public bool Disabled => disabledTimer > 0f || chainTimer > 0f;
         public bool Frozen => frozen && disabledTimer > 0f;
         public float DisabledLeft => disabledTimer;
         public bool SlowedByDrummer { get; private set; }
         public bool InAshStorm { get; private set; }
         public bool Rallied => rallyTimer > 0f;
         public bool Overcharged => overchargeTimer > 0f;
-        public float EffectiveRange => Range * (InAshStorm ? Balance.AshStormRangeMult : 1f);
+        public float EffectiveRange => Range * (InAshStorm ? Balance.AshStormRangeMult : 1f) * (1f + auraRange);
+
+        // Enemy debuffs (final build). Warded towers (Bannerhall: Warding Sigil) ignore all of them.
+        public bool Speared => spearTimer > 0f;
+        public bool Plagued => plagueTimer > 0f;
+        public bool Taunted => tauntTimer > 0f && tauntTarget != null && tauntTarget.Alive;
+        public bool Chained => chainTimer > 0f;
+        public int ChainHitsLeft => chainHits;
+        public float ChainLeft => chainTimer;
+        public bool Warded { get; private set; }
+        public bool Inspired => inspiredTimer > 0f;
+        /// <summary>Aura bonuses currently applied by Bannerhalls / Arcane Ward (for the HUD).</summary>
+        public float AuraDamage => auraDmg;
+        public float AuraSpeed => auraSpeed;
+        public bool AuraSight => auraSight;
+
+        // Support tower (Bannerhall) stats
+        public float AuraRadius => Def.Support ? Balance.BannerRadius * (Levels[2] >= 1 ? 1.3f : 1f) : 0f;
+        public float BannerDamageBonus => Levels[0] >= 2 ? 0.30f : Balance.BannerDamageBuff;
+        public float BannerSpeedBonus => Levels[0] >= 1 ? 0.15f : 0f;
+        public float BannerRangeBonus => Levels[0] >= 2 ? 0.10f : 0f;
+        public bool BannerSight => Levels[2] >= 2;
+        public bool BannerWard => Levels[2] >= 3;
+        public bool BannerInspire => Levels[0] >= 3;
+        public bool RoyalMint => Def.Support && Levels[1] >= 3;
+        public int BannerIncome => Mathf.RoundToInt(Balance.BannerIncome * (Levels[1] >= 1 ? 1.5f : 1f) * (Levels[1] >= 3 ? 2f : 1f));
+        public int GoldEarned { get; private set; }
         public Vector2 Position => transform.position;
         public int SellValue => Mathf.RoundToInt(Invested * Balance.SellRefund);
         public bool HasAbility => arrowStorm || meteor || overcharge;
@@ -47,6 +75,12 @@ namespace LastBastion
 
         float cooldown, disabledTimer, abilityTimer, overchargeTimer, rallyTimer, t;
         bool frozen;
+        float spearTimer, plagueTimer, spreadTimer, tauntTimer, chainTimer, inspiredTimer, debuffFx, incomeTimer, inspireTimer = 15f;
+        int plagueHops, chainHits;
+        Enemy tauntTarget;
+        float auraDmg, auraSpeed, auraRange;
+        bool auraSight;
+        SpriteRenderer plagueGlow, chainMark, wardMark, spearMark, auraRing, bannerFlag;
         const float PopTime = 0.3f;
         float popTimer;
         Transform head;
@@ -122,7 +156,22 @@ namespace LastBastion
                     glow = Art.Make("orbGlow", transform, Art.Glow, new Color(0.7f, 0.55f, 1f, 0.8f), Vector2.zero, Vector2.one * 1.1f, 16);
                     Part("orb", Art.Circle, Palette.Hex("#D8C8FF"), Vector2.zero, new Vector2(0.28f, 0.28f), 17);
                     break;
+                case TowerType.Support:
+                    auraRing = Art.Make("aura", transform, Art.Ring, new Color(0.45f, 0.65f, 1f, 0.28f), Vector2.zero, Vector2.one, 10);
+                    Art.Make("auraFill", auraRing.transform, Art.Circle, new Color(0.45f, 0.65f, 1f, 0.05f), Vector2.zero, Vector2.one, 9);
+                    Part("hall", Art.Square, Def.Roof, Vector2.zero, new Vector2(0.7f, 0.7f), 15);
+                    Part("pole", Art.Square, Palette.Hex("#5A3A22"), new Vector2(0f, 0.1f), new Vector2(0.06f, 0.9f), 16);
+                    bannerFlag = Part("flag", Art.Triangle, Palette.Gold, new Vector2(0.2f, 0.42f), new Vector2(0.32f, 0.3f), 17, -90f);
+                    Part("coin", Art.Circle, Palette.Gold, new Vector2(-0.22f, -0.22f), new Vector2(0.2f, 0.2f), 17);
+                    break;
             }
+
+            // Debuff and ward marks
+            plagueGlow = Art.Make("plague", transform, Art.Glow, new Color(0.55f, 0.9f, 0.35f, 0.7f), Vector2.zero, Vector2.one * 1.8f, 19);
+            chainMark = Art.Make("chains", transform, Art.Ring, new Color(0.5f, 1f, 0.85f, 1f), Vector2.zero, Vector2.one * 1.35f, 20);
+            wardMark = Art.Make("ward", transform, Art.Ring, new Color(0.55f, 0.75f, 1f, 0.8f), Vector2.zero, Vector2.one * 1.55f, 18);
+            spearMark = Art.Make("spear", transform, Art.Square, Palette.Hex("#C8C2BA"), new Vector2(0.2f, 0.3f), new Vector2(0.7f, 0.07f), 20, 35f);
+            plagueGlow.enabled = chainMark.enabled = wardMark.enabled = spearMark.enabled = false;
 
             // Upgrade pips: three columns (Power, Speed, Utility) of three dots under the tower.
             for (int b = 0; b < 3; b++)
@@ -211,11 +260,13 @@ namespace LastBastion
                 case TowerType.Catapult:
                     if (p >= 1) dmgMult += 0.25f;
                     if (p >= 2) Splash *= 1.4f;
-                    if (p >= 3) stunOnHit = 1f;
+                    if (p >= 3) stunOnHit = Balance.EarthshakerStun;
                     if (s >= 3) shots = 3;
                     if (u >= 1) { slowMult = 0.7f; slowDuration = 2f; }
                     if (u >= 2) burnDps = 8f;
                     if (u >= 3) { rangeMult += 0.3f; SeesInvisible = true; }
+                    break;
+                case TowerType.Support:
                     break;
                 case TowerType.Mage:
                     if (p >= 1) dmgMult += 0.2f;
@@ -231,7 +282,7 @@ namespace LastBastion
             abilityInterval = arrowStorm ? 8f : meteor ? 10f : overcharge ? 12f : 0f;
             Damage = Def.Damage * dmgMult;
             Interval = Def.Interval / (1f + speedBonus);
-            Range = Def.Range * rangeMult;
+            Range = Def.Support ? AuraRadius : Def.Range * rangeMult;
 
             for (int b = 0; b < 3; b++)
                 for (int tier = 0; tier < 3; tier++)
@@ -242,6 +293,20 @@ namespace LastBastion
         public List<string> SpecialLines()
         {
             var lines = new List<string>();
+            if (Def.Support)
+            {
+                lines.Add("Aura +" + Mathf.RoundToInt(BannerDamageBonus * 100f) + "% damage");
+                if (BannerSpeedBonus > 0f) lines.Add("+" + Mathf.RoundToInt(BannerSpeedBonus * 100f) + "% speed");
+                if (BannerRangeBonus > 0f) lines.Add("+10% range");
+                lines.Add(BannerIncome + "g / " + Balance.BannerIncomeInterval.ToString("0") + "s in waves");
+                if (Levels[1] >= 2) lines.Add("+30g per wave");
+                if (RoyalMint) lines.Add("Kills in aura +1g");
+                if (BannerSight) lines.Add("Gives sight");
+                if (BannerWard) lines.Add("Wards towers");
+                if (BannerInspire) lines.Add("Inspire");
+                lines.Add("Earned " + GoldEarned + "g");
+                return lines;
+            }
             if (SeesInvisible) lines.Add("Sees invisible");
             if (Type == TowerType.Catapult) lines.Add("Splash " + Splash.ToString("0.0"));
             if (pierce) lines.Add("Pierces");
@@ -260,8 +325,9 @@ namespace LastBastion
         }
 
         /// <summary>Knock the tower out (Gorruk's axe) or freeze it (Banshee's wail).</summary>
-        public void Disable(float duration, bool freeze = false)
+        public bool Disable(float duration, bool freeze = false)
         {
+            if (Warded) { WardBlock(); return false; }
             disabledTimer = Mathf.Max(disabledTimer, duration);
             frozen = freeze;
             if (freeze)
@@ -270,6 +336,204 @@ namespace LastBastion
                 Fx.Sparks(Position, new Color(0.8f, 0.95f, 1f, 1f), 10, 2.5f, 0.6f);
             }
             else Fx.Burst(Position, new Color(1f, 0.3f, 0.2f, 0.8f), 0.8f, 2f, 0.4f);
+            return true;
+        }
+
+        void WardBlock()
+        {
+            Fx.Ring(Position, new Color(0.55f, 0.75f, 1f, 0.9f), 0.5f, 1.6f, 0.35f);
+        }
+
+        /// <summary>Wolf Rider spear: -40% attack speed.</summary>
+        public bool Spear(float duration)
+        {
+            if (Warded) { WardBlock(); return false; }
+            spearTimer = Mathf.Max(spearTimer, duration);
+            Fx.Sparks(Position, new Color(0.9f, 0.85f, 0.8f, 1f), 6, 2f, 0.3f);
+            return true;
+        }
+
+        /// <summary>Corpse Hurler plague: half damage; spreads to a neighbour after 2s.</summary>
+        public bool Plague(float duration, int hops)
+        {
+            if (Warded) { WardBlock(); return false; }
+            if (plagueTimer <= 0f) spreadTimer = 2f;
+            plagueTimer = Mathf.Max(plagueTimer, duration);
+            plagueHops = Mathf.Max(plagueHops, hops);
+            return true;
+        }
+
+        /// <summary>Bone Golem taunt: this tower must shoot the golem while it is in range.</summary>
+        public bool Taunt(Enemy by, float duration)
+        {
+            if (Warded || Def.Support) return false;
+            tauntTarget = by;
+            tauntTimer = duration;
+            return true;
+        }
+
+        /// <summary>Malgrath's Soul Chains: the tower can't act until clicked 3 times (or the time runs out).</summary>
+        public bool Chain(float duration)
+        {
+            if (Warded) { WardBlock(); return false; }
+            chainTimer = duration;
+            chainHits = 3;
+            return true;
+        }
+
+        /// <summary>Player clicks a chained tower: break a link.</summary>
+        public void HitChain()
+        {
+            if (chainTimer <= 0f) return;
+            chainHits--;
+            Fx.Sparks(Position, new Color(0.5f, 1f, 0.85f, 1f), 8, 3f, 0.35f);
+            AudioManager.Play(Sfx.Hit, 0.6f);
+            if (chainHits <= 0)
+            {
+                chainTimer = 0f;
+                Fx.Ring(Position, new Color(0.5f, 1f, 0.85f, 0.9f), 0.4f, 1.8f, 0.4f);
+                AudioManager.Play(Sfx.Interrupt, 0.6f);
+                if (LM != null) LM.AddPopup(Position + Vector2.up * 0.9f, "Chains broken!", Palette.Good);
+            }
+            else if (LM != null) LM.AddPopup(Position + Vector2.up * 0.9f, chainHits + " more", Palette.Undead);
+        }
+
+        /// <summary>Bannerhall: Merchant Guild pays out when a wave starts.</summary>
+        public void OnWaveStarted()
+        {
+            if (!Def.Support || Levels[1] < 2 || LM == null) return;
+            PayOut(30);
+        }
+
+        void PayOut(int gold)
+        {
+            GoldEarned += gold;
+            LM.AddGold(gold);
+            LM.AddPopup(Position + Vector2.up * 0.8f, "+" + gold, Palette.Gold);
+            var lm = LM;
+            FlyToHud.Spawn(Position, Palette.Gold, Palette.Hex("#A87A12"), 0.32f, () => lm.GoldIconGui, () => { AudioManager.Play(Sfx.Coin, 0.3f); });
+        }
+
+        /// <summary>Recompute aura buffs from Bannerhalls and the wizard's Arcane Ward (best of each, no stacking).</summary>
+        void ReadAuras()
+        {
+            auraDmg = auraSpeed = auraRange = 0f;
+            auraSight = false;
+            bool ward = false;
+            if (!Def.Support)
+            {
+                foreach (var b in LM.Towers)
+                {
+                    if (b == null || b == this || !b.Def.Support) continue;
+                    if ((b.Position - Position).sqrMagnitude > b.AuraRadius * b.AuraRadius) continue;
+                    auraDmg = Mathf.Max(auraDmg, b.BannerDamageBonus);
+                    auraSpeed = Mathf.Max(auraSpeed, b.BannerSpeedBonus);
+                    auraRange = Mathf.Max(auraRange, b.BannerRangeBonus);
+                    auraSight |= b.BannerSight;
+                    ward |= b.BannerWard;
+                }
+                var h = LM.HeroUnit;
+                if (h != null)
+                {
+                    auraDmg = Mathf.Max(auraDmg, h.WardDamageMult(Position) - 1f);
+                    auraSpeed = Mathf.Max(auraSpeed, h.WardSpeedMult(Position) - 1f);
+                }
+            }
+            if (ward && !Warded)
+            {
+                // Warding Sigil cleanses on entry.
+                spearTimer = plagueTimer = tauntTimer = chainTimer = 0f;
+                if (!frozen) disabledTimer = 0f;
+            }
+            Warded = ward;
+        }
+
+        void UpdateDebuffs(float dt)
+        {
+            if (spearTimer > 0f) spearTimer -= dt;
+            if (tauntTimer > 0f) tauntTimer -= dt;
+            if (inspiredTimer > 0f) inspiredTimer -= dt;
+            if (chainTimer > 0f)
+            {
+                chainTimer -= dt;
+                if (chainTimer <= 0f) chainHits = 0;
+            }
+            if (plagueTimer > 0f)
+            {
+                plagueTimer -= dt;
+                if (plagueHops > 0)
+                {
+                    spreadTimer -= dt;
+                    if (spreadTimer <= 0f)
+                    {
+                        Tower next = null;
+                        float best = Balance.PlagueSpreadRadius * Balance.PlagueSpreadRadius;
+                        foreach (var o in LM.Towers)
+                        {
+                            if (o == null || o == this || o.Plagued || o.Warded) continue;
+                            float d = (o.Position - Position).sqrMagnitude;
+                            if (d < best) { best = d; next = o; }
+                        }
+                        if (next != null)
+                        {
+                            Fx.Line(Position, next.Position, new Color(0.55f, 0.9f, 0.35f, 0.8f), 0.12f, 0.35f);
+                            next.Plague(Balance.PlagueDuration, plagueHops - 1);
+                            LM.AddPopup(next.Position + Vector2.up * 0.9f, "The plague spreads!", Palette.Undead);
+                        }
+                        plagueHops = 0;
+                    }
+                }
+            }
+
+            plagueGlow.enabled = Plagued;
+            if (plagueGlow.enabled) plagueGlow.color = new Color(0.55f, 0.9f, 0.35f, 0.35f + 0.25f * Mathf.Sin(t * 6f));
+            chainMark.enabled = Chained;
+            if (chainMark.enabled) chainMark.transform.localRotation = Quaternion.Euler(0f, 0f, t * 90f);
+            wardMark.enabled = Warded;
+            if (wardMark.enabled) wardMark.color = new Color(0.55f, 0.75f, 1f, 0.35f + 0.2f * Mathf.Sin(t * 3f));
+            spearMark.enabled = Speared;
+            debuffFx -= dt;
+            if (debuffFx <= 0f && Taunted)
+            {
+                debuffFx = 0.25f;
+                Fx.Line(Position, tauntTarget.Position, new Color(1f, 0.3f, 0.2f, 0.45f), 0.05f, 0.26f, 30);
+            }
+        }
+
+        void UpdateSupport(float dt)
+        {
+            if (auraRing != null)
+            {
+                auraRing.transform.localScale = Vector3.one * AuraRadius * 2f;
+                auraRing.color = new Color(0.45f, 0.65f, 1f, 0.2f + 0.08f * Mathf.Sin(t * 2f));
+            }
+            if (bannerFlag != null) bannerFlag.transform.localScale = new Vector3(0.32f * (0.85f + 0.15f * Mathf.Sin(t * 5f)), 0.3f, 1f);
+            if (LM.WaveActive)
+            {
+                incomeTimer += dt;
+                if (incomeTimer >= Balance.BannerIncomeInterval)
+                {
+                    incomeTimer = 0f;
+                    // Balance: Bannerhalls past the second share the treasury (total income caps at two halls' worth).
+                    int halls = 0;
+                    foreach (var o in LM.Towers) if (o != null && o.Def.Support) halls++;
+                    float share = halls <= 2 ? 1f : 2f / halls;
+                    PayOut(Mathf.Max(1, Mathf.RoundToInt(BannerIncome * share)));
+                }
+            }
+            if (BannerInspire)
+            {
+                inspireTimer -= dt;
+                if (inspireTimer <= 0f && LM.Enemies.Count > 0)
+                {
+                    inspireTimer = 15f;
+                    Fx.Ring(Position, Palette.HeroGlow, 0.5f, AuraRadius, 0.6f);
+                    AudioManager.Play(Sfx.Horn, 0.35f);
+                    foreach (var o in LM.Towers)
+                        if (o != null && o != this && !o.Def.Support && (o.Position - Position).sqrMagnitude <= AuraRadius * AuraRadius)
+                            o.inspiredTimer = 4f;
+                }
+            }
         }
 
         void Update()
@@ -295,7 +559,16 @@ namespace LastBastion
             if (disabled || wasDisabled) ApplyTint(disabled ? (frozen ? new Color(0.6f, 0.85f, 1.25f, 1f) : new Color(0.45f, 0.45f, 0.45f, 1f)) : Color.white);
 
             InAshStorm = LM.InAshStorm(Position);
+            ReadAuras();
+            UpdateDebuffs(dt);
+            disabled = Disabled;
             if (rangeRing.enabled) rangeRing.transform.localScale = Vector3.one * EffectiveRange * 2f;
+            if (Def.Support)
+            {
+                chargeBack.enabled = chargeRing.enabled = false;
+                if (!disabled) UpdateSupport(dt);
+                return;
+            }
 
             chargeBack.enabled = chargeRing.enabled = HasAbility && !disabled;
             if (chargeRing.enabled)
@@ -310,6 +583,9 @@ namespace LastBastion
             if (SlowedByDrummer) slowRing.transform.localScale = Vector3.one * (1.45f + 0.08f * Mathf.Sin(t * 10f));
 
             float rate = SlowedByDrummer ? Balance.DrummerTowerSlow : 1f;
+            rate *= 1f + auraSpeed;
+            if (Speared) rate *= Balance.SpearSpeedMult;
+            if (Inspired && overchargeTimer <= 0f) rate *= 2f;   // Inspire and Overcharge don't stack
             if (overchargeTimer > 0f) { overchargeTimer -= dt; rate *= 2f; }
             if (rallyTimer > 0f) { rallyTimer -= dt; rate *= 1.3f; }
             rallyGlow.enabled = rallyTimer > 0f;
@@ -358,8 +634,8 @@ namespace LastBastion
 
         bool CanTarget(Enemy e, float r2)
         {
-            if (e == null || !e.Alive) return false;
-            if (e.IsHidden && !SeesInvisible) return false;
+            if (e == null || !e.Targetable) return false;
+            if (e.IsHidden && !SeesInvisible && !auraSight) return false;
             return (e.Position - Position).sqrMagnitude <= r2;
         }
 
@@ -368,6 +644,8 @@ namespace LastBastion
             Enemy best = null;
             float bestScore = float.MinValue;
             float r2 = range * range;
+            // Bone Golem taunt: shoot the golem while it's in range.
+            if (Taunted && CanTarget(tauntTarget, r2)) return tauntTarget;
             foreach (var e in LM.Enemies)
             {
                 if (!CanTarget(e, r2)) continue;
@@ -412,7 +690,7 @@ namespace LastBastion
                     for (int i = 0; i < shots; i++)
                     {
                         Vector2 aim = target.Position + (i == 0 ? Vector2.zero : Random.insideUnitCircle * 1.1f);
-                        LobStone(from, aim, 1.0f + i * 0.12f);
+                        LobStone(from, aim, 1.0f + i * 0.12f, i == 0);
                     }
                     AudioManager.Play(Sfx.Catapult, 0.5f);
                     break;
@@ -441,9 +719,10 @@ namespace LastBastion
             });
         }
 
-        void LobStone(Vector3 from, Vector2 aim, float flightTime)
+        void LobStone(Vector3 from, Vector2 aim, float flightTime, bool primary)
         {
-            float dmg = Damage, radius = Splash;
+            // Siege Engine: the extra stones hit for 60% and never stun (no stun-lock from one catapult).
+            float dmg = Damage * (primary ? 1f : 0.6f), radius = Splash;
             var kind = Kind;
             Projectile.Lob(from, aim, flightTime, 2.2f, Art.Circle, Palette.Hex("#8A8078"), new Vector2(0.38f, 0.38f), 0f, land =>
             {
@@ -454,7 +733,7 @@ namespace LastBastion
                 if (LM == null) return;
                 // Splash hits everything, including invisible Goblin Sneaks.
                 foreach (var e in LM.EnemiesInRadius(land, radius))
-                    Hit(e, dmg, kind);
+                    Hit(e, dmg, kind, primary);
             });
         }
 
@@ -476,7 +755,7 @@ namespace LastBastion
                         foreach (var c in LM.Enemies)
                         {
                             if (c == null || !c.Alive || hitSoFar.Contains(c)) continue;
-                            if (c.IsHidden && !SeesInvisible) continue;
+                            if (c.IsHidden && !SeesInvisible && !auraSight) continue;
                             float d2 = (c.Position - lastPos).sqrMagnitude;
                             if (d2 < best) { best = d2; next = c; }
                         }
@@ -518,16 +797,18 @@ namespace LastBastion
             });
         }
 
-        void Hit(Enemy e, float dmg, DamageKind kind)
+        void Hit(Enemy e, float dmg, DamageKind kind, bool canStun = true)
         {
             if (e == null || !e.Alive) return;
+            // Counter system + Bannerhall / Arcane Ward aura + plague.
+            dmg *= TowerData.CounterMult(Def, e.Class) * (1f + auraDmg) * (Plagued ? Balance.PlagueDamageMult : 1f);
             if (markOnHit) e.ApplyMark(4f);
             if (dispelOnHit) e.Dispel(3f);
             e.TakeDamage(dmg, kind, this);
             if (!e.Alive) return;
             if (slowDuration > 0f) e.ApplySlow(slowMult, slowDuration);
             if (burnDps > 0f) e.ApplyBurn(burnDps, 3f);
-            if (stunOnHit > 0f) e.Stun(stunOnHit);
+            if (stunOnHit > 0f && canStun) e.Stun(stunOnHit);
         }
     }
 }

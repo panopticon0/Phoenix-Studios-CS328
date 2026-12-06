@@ -9,10 +9,12 @@ namespace LastBastion
     ///  - Sir Aldric (melee): blocks up to 3 enemies and fights them. Q = Shield Slam (damage + stun around him).
     ///  - Kaela Swiftwind (ranged): doesn't block; shoots the enemy furthest down the road within range and reveals
     ///    invisible enemies in a wide radius. Q = Pinning Volley (damage + stun on a group she's aiming at).
+    ///  - Archmage Thalor (ranged wizard): magic bolts that explode; Arcane Ward buffs nearby towers.
+    ///    Q = Banishing Rift (throws a group back up the road; the jolt interrupts wind-ups).
     /// Right-click (or select, then left-click the ground) to move. Stuns INTERRUPT boss wind-ups.
     /// Heroes earn XP from every kill, level up to 10, and spend one hero point per level in a three-branch tree.
     /// </summary>
-    public class Hero : MonoBehaviour
+    public class Hero : Blocker
     {
         const float Regen = 14f;
         const float RespawnTime = 12f;
@@ -23,6 +25,9 @@ namespace LastBastion
         public HeroDef Def { get; private set; }
         public string Name => Def.ShortName;
         public bool Ranged => Def.Ranged;
+        public bool Knight => Def.Class == HeroClass.Knight;
+        public bool Ranger => Def.Class == HeroClass.Ranger;
+        public bool Wizard => Def.Class == HeroClass.Wizard;
 
         // Progression
         public int Level { get; private set; }
@@ -32,33 +37,44 @@ namespace LastBastion
 
         bool Has(int branch, int tier) => Tree[branch] >= tier;
 
-        public float MaxHp => Def.BaseHp * (!Ranged && Has(1, 1) ? 1.3f : 1f);
+        public float MaxHp => Def.BaseHp * (Knight && Has(1, 1) ? 1.3f : Wizard && Has(1, 2) ? 1.4f : 1f);
         public float Damage => Def.Damage * (1f + (Has(0, 1) ? 0.25f : 0f) + (Has(0, 3) ? 0.25f : 0f));
-        public DamageKind Kind => Has(0, 3) ? DamageKind.True : DamageKind.Physical;
-        public float AttackInterval => Def.AttackInterval * (Ranged && Has(1, 1) ? 0.8f : 1f);
-        public float Range => Def.Range * (Ranged && Has(1, 2) ? 1.2f : 1f);
-        public float Speed => Def.Speed * (Ranged && Has(1, 2) ? 1.3f : 1f);
+        public DamageKind Kind => Wizard ? DamageKind.Magic : Has(0, 3) ? DamageKind.True : DamageKind.Physical;
+        public float AttackInterval => Def.AttackInterval * (Ranger && Has(1, 1) ? 0.8f : 1f);
+        public float Range => Def.Range * (Ranger && Has(1, 2) ? 1.2f : 1f);
+        public float Speed => Def.Speed * (Ranger && Has(1, 2) ? 1.3f : 1f);
         public float RevealRadius => Def.RevealRadius;
         // Aldric
-        public bool Cleave => !Ranged && Has(0, 2);
+        public bool Cleave => Knight && Has(0, 2);
         public int MaxBlock => Ranged ? 0 : (Has(1, 2) ? Def.MaxBlock + 1 : Def.MaxBlock);
-        public float DamageTakenMult => !Ranged && Has(1, 2) ? 0.75f : 1f;
-        public bool HasLastStand => !Ranged && Has(1, 3);
-        public bool RallyCry => !Ranged && Has(2, 3);
+        public float DamageTakenMult => Knight && Has(1, 2) ? 0.75f : Wizard && Has(1, 2) ? 0.8f : 1f;
+        public bool HasLastStand => Knight && Has(1, 3);
+        public bool RallyCry => Knight && Has(2, 3);
         // Kaela
-        public bool Piercing => Ranged && Has(0, 2);
-        public bool TwinShot => Ranged && Has(1, 3);
-        public bool HuntersMark => Ranged && Has(2, 3);
-        // Ability (both)
+        public bool Piercing => Ranger && Has(0, 2);
+        public bool TwinShot => Ranger && Has(1, 3);
+        public bool HuntersMark => Ranger && Has(2, 3);
+        // Thalor
+        public float BoltSplash => Def.Splash * (Wizard && Has(0, 2) ? 1.6f : 1f);
+        public bool BoltBurn => Wizard && Has(0, 2);
+        public bool BoltChain => Wizard && Has(0, 3);
+        public bool HasWard => Wizard && Has(1, 1);
+        public float WardRadius => Has(1, 3) ? 6f : 4f;
+        public float RiftPush => Has(2, 2) ? 6.5f : 4.5f;
+        /// <summary>Arcane Ward: damage multiplier for a tower standing at p.</summary>
+        public float WardDamageMult(Vector2 p) => HasWard && !Dead && (p - Position).sqrMagnitude <= WardRadius * WardRadius ? 1.15f : 1f;
+        /// <summary>Leyline: attack-speed multiplier for a tower standing at p.</summary>
+        public float WardSpeedMult(Vector2 p) => HasWard && Has(1, 3) && !Dead && (p - Position).sqrMagnitude <= WardRadius * WardRadius ? 1.2f : 1f;
+        // Ability (all heroes)
         public float AbilityCooldown => Def.AbilityCooldown * (Has(2, 1) ? 0.75f : 1f);
         public float AbilityRadius => Def.AbilityRadius * (Has(2, 2) ? 1.4f : 1f);
-        public float AbilityStun => Has(2, 2) ? Def.AbilityStun + 1f : Def.AbilityStun;
+        public float AbilityStun => Wizard ? (Has(2, 3) ? 2.5f : Def.AbilityStun) : Has(2, 2) ? Def.AbilityStun + 1f : Def.AbilityStun;
         public float AbilityDamage => Def.AbilityDamage;
         public float XpIntoLevel => Level >= HeroData.MaxLevel ? 1f : Mathf.InverseLerp(HeroData.LevelXp[Level - 1], HeroData.LevelXp[Level], Xp);
         public int XpToNext => Level >= HeroData.MaxLevel ? 0 : HeroData.LevelXp[Level] - Xp;
 
         public float Hp { get; private set; }
-        public bool Dead => respawnTimer > 0f;
+        public override bool Dead => respawnTimer > 0f;
         public float RespawnLeft => respawnTimer;
         public float RespawnFrac => 1f - respawnTimer / RespawnTime;
         public float AbilityLeft => Mathf.Max(0f, abilityTimer);
@@ -66,7 +82,7 @@ namespace LastBastion
         public int BlockingCount => blocked.Count;
         public bool Moving => moving;
         public bool Invulnerable => invulnTimer > 0f;
-        public Vector2 Position => transform.position;
+        public override Vector2 Position => transform.position;
         public Vector2 RespawnPoint => respawnPos;
         /// <summary>Ranged heroes: the enemy currently being shot at (null if none).</summary>
         public Enemy RangedTarget { get; private set; }
@@ -83,6 +99,11 @@ namespace LastBastion
         float animT;
         SpriteRenderer bodyRenderer, selectRing, moveMarker, halo, heroRing, slamPreview, rangePreview, readyGlow, respawnClock, respawnBase;
         HealthBar bar;
+        SpriteRenderer wardRing;
+        // Procedural animation: walk hop, attack lunge / bow recoil, cast pop, hurt squash, idle breathing.
+        Vector3 visualBase = Vector3.one;
+        float walkPhase, attackAnim, castAnim, hurtAnim;
+        Vector2 attackDir = Vector2.right;
 
         public static Hero Create(Transform parent, Vector2 start, Vector2 respawn, HeroDef def)
         {
@@ -136,6 +157,17 @@ namespace LastBastion
                                            Vector2.zero, Vector2.one, 25);
                 if (directional) bodyRenderer.sprite = dirFrames[3][0];
             }
+            else if (Wizard)
+            {
+                Art.Make("robe", visuals, Art.Circle, Def.Cloak, new Vector2(-0.12f, 0f), new Vector2(0.8f, 0.84f), 24);
+                bodyRenderer = Art.Make("body", visuals, Art.Circle, Def.Body, Vector2.zero, new Vector2(0.64f, 0.64f), 25);
+                Art.Make("trim", visuals, Art.Ring, Def.Trim, Vector2.zero, new Vector2(0.68f, 0.68f), 26);
+                Art.Make("hatBrim", visuals, Art.Circle, Palette.Hex("#2A1E52"), new Vector2(-0.02f, 0f), new Vector2(0.5f, 0.5f), 27);
+                Art.Make("hat", visuals, Art.Triangle, Palette.Hex("#4A3A8E"), new Vector2(-0.2f, 0f), new Vector2(0.3f, 0.42f), 28, 90f);
+                Art.Make("beard", visuals, Art.Circle, Palette.Hex("#E8E4DC"), new Vector2(0.2f, 0f), new Vector2(0.18f, 0.22f), 28);
+                Art.Make("staff", visuals, Art.Square, Palette.Hex("#6A4A2A"), new Vector2(0.3f, -0.3f), new Vector2(0.75f, 0.06f), 27);
+                Art.Make("staffOrb", visuals, Art.Glow, new Color(0.7f, 0.8f, 1f, 1f), new Vector2(0.68f, -0.3f), new Vector2(0.32f, 0.32f), 28);
+            }
             else if (Ranged)
             {
                 Art.Make("cloak", visuals, Art.Circle, Def.Cloak, new Vector2(-0.14f, 0f), new Vector2(0.74f, 0.78f), 24);
@@ -157,7 +189,10 @@ namespace LastBastion
                 Art.Make("shield", visuals, Art.Circle, Palette.Hex("#D9C27A"), new Vector2(0.14f, 0.33f), new Vector2(0.34f, 0.24f), 27);
                 Art.Make("sword", visuals, Art.Square, Palette.Hex("#F0ECE6"), new Vector2(0.4f, -0.26f), new Vector2(0.6f, 0.08f), 27);
             }
+            visualBase = visuals.localScale;
             readyGlow = Art.Make("readyGlow", transform, Art.Ring, new Color(g.r, g.g, g.b, 0.9f), Vector2.zero, Vector2.one * 1.1f, 29);
+            wardRing = Art.Make("arcaneWard", transform, Art.Ring, new Color(0.7f, 0.6f, 1f, 0.35f), Vector2.zero, Vector2.one, 11);
+            wardRing.enabled = false;
 
             bar = new HealthBar(transform, 1.1f, 0.85f, Palette.Good);
             bar.AlwaysShow = true;
@@ -278,8 +313,17 @@ namespace LastBastion
                 return false;
             }
             abilityTimer = AbilityCooldown;
+            castAnim = 0.35f;
             float r = AbilityRadius;
-            if (Ranged)
+            if (Wizard)
+            {
+                Fx.Ring(c, Def.Glow, r, 0.3f, 0.5f);
+                Fx.Ring(c, new Color(0.6f, 0.9f, 1f, 0.7f), 0.3f, r, 0.4f);
+                Fx.Burst(c, new Color(0.45f, 0.3f, 0.9f, 0.6f), r * 2.2f, 0.4f, 0.5f);
+                Fx.Sparks(c, new Color(0.75f, 0.65f, 1f, 0.9f), 18, r * 2f, 0.5f);
+                AudioManager.Play(Sfx.Zap, 0.9f); AudioManager.Play(Sfx.Wind, 0.6f);
+            }
+            else if (Ranged)
             {
                 Fx.Ring(c, Def.Glow, 0.4f, r, 0.35f);
                 Fx.Burst(c, new Color(0.85f, 1f, 0.6f, 0.5f), 0.6f, r * 2f, 0.3f);
@@ -303,6 +347,16 @@ namespace LastBastion
             {
                 foreach (var e in lm.EnemiesInRadius(c, r))
                 {
+                    if (Wizard)
+                    {
+                        // Banishing Rift: damage, throw back up the road, slow, and a jolt that interrupts.
+                        e.TakeDamage(AbilityDamage, Kind, null, true);
+                        if (!e.Alive) continue;
+                        e.PushBack(RiftPush);
+                        e.ApplySlow(0.6f, 2f);
+                        e.Stun(AbilityStun);
+                        continue;
+                    }
                     e.Stun(AbilityStun);
                     if (HuntersMark) { e.ApplyMark(6f); e.Reveal(8f); }
                     e.TakeDamage(AbilityDamage, Kind, null, true);
@@ -319,12 +373,12 @@ namespace LastBastion
             return true;
         }
 
-        public void TakeDamage(float amount)
+        public override void TakeDamage(float amount)
         {
             if (Dead || amount <= 0f || invulnTimer > 0f) return;
             Hp -= amount * DamageTakenMult;
             regenDelay = 3f;
-            if (amount >= 1f) flashTimer = 0.08f;
+            if (amount >= 1f) { flashTimer = 0.08f; hurtAnim = 0.14f; }
             if (Hp <= 0f && HasLastStand && !lastStandUsed)
             {
                 lastStandUsed = true;
@@ -338,7 +392,7 @@ namespace LastBastion
             if (Hp <= 0f) Die();
         }
 
-        public void Release(Enemy e)
+        public override void Release(Enemy e)
         {
             blocked.Remove(e);
             if (e != null && e.BlockedBy == this) e.BlockedBy = null;
@@ -360,7 +414,7 @@ namespace LastBastion
             moveMarker.enabled = false;
             respawnTimer = RespawnTime;
             visuals.gameObject.SetActive(false);
-            halo.enabled = heroRing.enabled = readyGlow.enabled = slamPreview.enabled = rangePreview.enabled = selectRing.enabled = false;
+            halo.enabled = heroRing.enabled = readyGlow.enabled = slamPreview.enabled = rangePreview.enabled = selectRing.enabled = wardRing.enabled = false;
             bar.Show(false);
             respawnBase.enabled = respawnClock.enabled = true;
             Fx.Burst(Position, new Color(0.6f, 0.75f, 1f, 0.8f), 0.6f, 2.2f, 0.5f);
@@ -460,6 +514,43 @@ namespace LastBastion
             Color baseC = invulnTimer > 0f ? Color.Lerp(bodyCol, Def.Glow, 0.5f + 0.5f * Mathf.Sin(t * 20f)) : bodyCol;
             bodyRenderer.color = flashTimer > 0f ? Color.Lerp(baseC, Color.white, 0.7f) : baseC;
             bar.SetColor(Hp / MaxHp > 0.35f ? Palette.Good : Palette.Bad);
+            AnimateBody(dt);
+        }
+
+        void AnimateBody(float dt)
+        {
+            if (attackAnim > 0f) attackAnim -= dt;
+            if (castAnim > 0f) castAnim -= dt;
+            if (hurtAnim > 0f) hurtAnim -= dt;
+            float sx = 1f, sy = 1f;
+            Vector2 off = Vector2.zero;
+            if (moving)
+            {
+                walkPhase += dt * Speed * 4f;
+                float hop = Mathf.Abs(Mathf.Sin(walkPhase));
+                off.y += hop * (directional ? 0.04f : 0.08f);
+                sy *= 1f - 0.04f * (1f - hop);
+            }
+            else sy *= 1f + 0.025f * Mathf.Sin(t * 2.6f);   // idle breathing
+            if (attackAnim > 0f)
+            {
+                float k = Mathf.Sin(attackAnim / 0.2f * Mathf.PI);
+                off += attackDir * (Ranged ? -0.08f : 0.22f) * k;   // sword lunge, or bow/staff recoil
+            }
+            if (castAnim > 0f)
+            {
+                float k = Mathf.Sin(castAnim / 0.35f * Mathf.PI);
+                sx *= 1f + 0.18f * k;
+                sy *= 1f + 0.18f * k;
+            }
+            if (hurtAnim > 0f)
+            {
+                float k = hurtAnim / 0.14f;
+                sx *= 1f + 0.1f * k;
+                sy *= 1f - 0.1f * k;
+            }
+            visuals.localPosition = new Vector3(off.x, off.y, 0f);
+            visuals.localScale = new Vector3(visualBase.x * sx, visualBase.y * sy, visualBase.z);
         }
 
             bool UpdateMelee(LevelManager lm, float dt)
@@ -470,7 +561,7 @@ namespace LastBastion
                 foreach (var e in lm.Enemies)
                 {
                     if (blocked.Count >= MaxBlock) break;
-                    if (e == null || !e.Alive || e.BlockedBy != null || !e.CanBeBlocked) continue;
+                    if (e == null || !e.Targetable || e.BlockedBy != null || !e.CanBeBlocked) continue;
                     if ((e.Position - Position).sqrMagnitude <= r2)
                     {
                         e.BlockedBy = this;
@@ -487,6 +578,8 @@ namespace LastBastion
             if (attackTimer <= 0f)
             {
                 attackTimer = AttackInterval;
+                attackAnim = 0.2f;
+                attackDir = (target.Position - Position).normalized;
                 var targets = Cleave ? new List<Enemy>(blocked) : new List<Enemy> { target };
                 foreach (var e in targets)
                 {
@@ -525,13 +618,15 @@ namespace LastBastion
             if (attackTimer <= 0f)
             {
                 attackTimer = AttackInterval;
+                attackAnim = 0.2f;
+                attackDir = (RangedTarget.Position - Position).normalized;
                 Shoot(RangedTarget);
                 if (TwinShot)
                 {
                     var second = FindTarget(RangedTarget);
                     Shoot(second != null ? second : RangedTarget);
                 }
-                AudioManager.Play(Sfx.Arrow, 0.4f);
+                AudioManager.Play(Wizard ? Sfx.Zap : Sfx.Arrow, 0.4f);
             }
             return true;
         }
@@ -545,7 +640,7 @@ namespace LastBastion
             float r2 = Range * Range;
             foreach (var e in lm.Enemies)
             {
-                if (e == null || !e.Alive || e == exclude || e.IsHidden) continue;
+                if (e == null || !e.Targetable || e == exclude || e.IsHidden) continue;
                 if ((e.Position - Position).sqrMagnitude > r2) continue;
                 if (best == null || e.Distance > best.Distance) best = e;
             }
@@ -554,6 +649,7 @@ namespace LastBastion
 
         void Shoot(Enemy target)
         {
+            if (Wizard) { CastBolt(target); return; }
             float dmg = Damage;
             var kind = Kind;
             bool pierce = Piercing;
@@ -580,6 +676,44 @@ namespace LastBastion
             });
         }
 
+        /// <summary>Thalor's arcane bolt: explodes on impact (magic), can burn and chain.</summary>
+        void CastBolt(Enemy target)
+        {
+            float dmg = Damage, splash = BoltSplash;
+            bool burn = BoltBurn, chain = BoltChain;
+            Projectile.Homing(transform.position, target, 12f, Art.Glow, new Color(0.7f, 0.6f, 1f, 1f), new Vector2(0.5f, 0.5f), e =>
+            {
+                var lm = LevelManager.I;
+                if (e == null || lm == null) return;
+                Vector2 hitPos = e.Position;
+                Fx.Burst(hitPos, burn ? new Color(1f, 0.55f, 0.25f, 0.8f) : new Color(0.7f, 0.6f, 1f, 0.8f), 0.3f, splash * 2f, 0.3f);
+                foreach (var o in lm.EnemiesInRadius(hitPos, splash))
+                {
+                    o.TakeDamage(o == e ? dmg : dmg * 0.6f, DamageKind.Magic, null, true);
+                    if (burn && o.Alive) o.ApplyBurn(8f, 3f);
+                }
+                if (!chain) return;
+                Vector2 last = hitPos;
+                var hit = new List<Enemy> { e };
+                for (int i = 0; i < 2; i++)
+                {
+                    Enemy next = null;
+                    float best = 2.6f * 2.6f;
+                    foreach (var o in lm.Enemies)
+                    {
+                        if (o == null || !o.Targetable || hit.Contains(o) || o.IsHidden) continue;
+                        float d = (o.Position - last).sqrMagnitude;
+                        if (d < best) { best = d; next = o; }
+                    }
+                    if (next == null) break;
+                    Fx.Line(last, next.Position, new Color(0.8f, 0.7f, 1f, 0.9f), 0.08f, 0.2f);
+                    hit.Add(next);
+                    last = next.Position;
+                    next.TakeDamage(dmg * 0.6f, DamageKind.Magic, null, true);
+                }
+            });
+        }
+
         void UpdateVisualCues()
         {
             float pulse = 0.5f + 0.5f * Mathf.Sin(t * 3f);
@@ -597,6 +731,12 @@ namespace LastBastion
             }
             if (slamPreview.enabled) slamPreview.transform.localScale = Vector3.one * AbilityRadius * 2f;
             if (rangePreview.enabled) rangePreview.transform.localScale = Vector3.one * Range * 2f;
+            wardRing.enabled = HasWard;
+            if (wardRing.enabled)
+            {
+                wardRing.transform.localScale = Vector3.one * WardRadius * 2f;
+                wardRing.color = new Color(0.7f, 0.6f, 1f, 0.22f + 0.12f * pulse);
+            }
         }
 
         void Face(Vector2 dir)

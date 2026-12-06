@@ -61,7 +61,7 @@ namespace LastBastion
             if (lm == null) return;
             for (int i = 0; i < RaiseCount; i++)
             {
-                var e = lm.SpawnAt(EnemyType.Skeleton, Distance - 0.8f - i * 0.6f, SpawnWave, true);
+                var e = lm.SpawnAt(EnemyType.Skeleton, Distance - 0.8f - i * 0.6f, SpawnWave, true, path);
                 if (e != null) Fx.Burst(e.Position, new Color(0.55f, 1f, 0.45f, 0.8f), 0.4f, 1.4f, 0.5f);
             }
         }

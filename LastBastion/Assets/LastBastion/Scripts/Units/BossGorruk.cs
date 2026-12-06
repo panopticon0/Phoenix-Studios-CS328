@@ -50,7 +50,7 @@ namespace LastBastion
             if (roarTimer > 0f)
             {
                 roarTimer -= dt;
-                if (body != null) body.localScale = Vector3.one * (1.1f + 0.08f * Mathf.Sin(Time.time * 30f));
+                animSwell = 1.1f + 0.08f * Mathf.Sin(Time.time * 30f);
             }
             base.Update();
             if (!Alive || Stunned) return;
@@ -79,7 +79,7 @@ namespace LastBastion
                 float k = 1f - warCryWind / WarCryWindUp;
                 warCryRing.transform.localScale = Vector3.one * Mathf.Lerp(6f, 1.8f, k);
                 warCryRing.color = new Color(1f, 0.25f, 0.15f, 0.4f + 0.5f * Mathf.Abs(Mathf.Sin(Time.time * (6f + 14f * k))));
-                if (body != null) body.localScale = Vector3.one * (1f + 0.12f * k);
+                animSwell = 1f + 0.12f * k;
                 if (warCryWind <= 0f)
                 {
                     warCryRing.enabled = false;
@@ -176,8 +176,8 @@ namespace LastBastion
                 AudioManager.Play(Sfx.Impact, 0.8f);
                 if (victim != null)
                 {
-                    victim.Disable(AxeDisable);
-                    if (LevelManager.I != null) LevelManager.I.AddPopup(victim.Position + Vector2.up * 0.9f, "Knocked out!", Palette.Bad);
+                    bool hit = victim.Disable(AxeDisable);
+                    if (LevelManager.I != null) LevelManager.I.AddPopup(victim.Position + Vector2.up * 0.9f, hit ? "Knocked out!" : "Warded!", hit ? Palette.Bad : Palette.Good);
                 }
             });
         }

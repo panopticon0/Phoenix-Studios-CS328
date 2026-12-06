@@ -85,8 +85,8 @@ namespace LastBastion
             Fx.Ring(Position, new Color(0.75f, 0.9f, 1f, 0.8f), 0.4f, 3f, 0.5f);
             if (target != null)
             {
-                target.Disable(FreezeTime, true);
-                if (LevelManager.I != null) LevelManager.I.AddPopup(target.Position + Vector2.up * 0.9f, "Frozen by a wail!", Palette.Frost);
+                bool hit = target.Disable(FreezeTime, true);
+                if (LevelManager.I != null) LevelManager.I.AddPopup(target.Position + Vector2.up * 0.9f, hit ? "Frozen by a wail!" : "Warded!", hit ? Palette.Frost : Palette.Good);
             }
             target = null;
         }

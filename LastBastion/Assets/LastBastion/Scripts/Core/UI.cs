@@ -78,14 +78,20 @@ namespace LastBastion
         /// <summary>A small labelled tooltip box anchored next to a rect.</summary>
         public static void Tooltip(Rect anchor, string title, string body, bool toLeft, float width = 340f)
         {
-            float h = 44f + Mathf.Ceil(body.Length / 34f) * 22f;
+            var bodyStyle = S(18, TextAnchor.UpperLeft, FontStyle.Normal, Palette.Muted, true);
+            float bodyH = string.IsNullOrEmpty(body) ? 0f : TextHeight(body, bodyStyle, width - 28f);
+            float h = Mathf.Min(H - 90f, 50f + bodyH);
+            // Stay on screen: flip sides if there's no room, then clamp.
             float x = toLeft ? anchor.x - width - 10f : anchor.xMax + 10f;
+            if (x < 8f) x = anchor.xMax + 10f;
+            if (x + width > W - 8f) x = anchor.x - width - 10f;
+            x = Mathf.Clamp(x, 8f, W - width - 8f);
             float y = Mathf.Clamp(anchor.y, 70f, H - h - 10f);
             Rect r = new Rect(x, y, width, h);
             Rounded(r, new Color(0.06f, 0.05f, 0.04f, 0.97f), 10f);
             Outline(r, Palette.Ember, 2f, 10f);
-            GUI.Label(new Rect(r.x + 14f, r.y + 8f, width - 28f, 28f), title, S(21, TextAnchor.MiddleLeft, FontStyle.Bold, Palette.Parchment));
-            GUI.Label(new Rect(r.x + 14f, r.y + 38f, width - 28f, h - 44f), body, S(18, TextAnchor.UpperLeft, FontStyle.Normal, Palette.Muted, true));
+            Label(new Rect(r.x + 14f, r.y + 8f, width - 28f, 28f), title, S(21, TextAnchor.MiddleLeft, FontStyle.Bold, Palette.Parchment));
+            Label(new Rect(r.x + 14f, r.y + 38f, width - 28f, h - 44f), body, bodyStyle);
         }
 
         public static float Slider(Rect r, string label, float value)
@@ -168,10 +174,83 @@ namespace LastBastion
             if (frac > 0.001f) Rounded(new Rect(r.x, r.y, Mathf.Max(r.height, r.width * frac), r.height), fill, r.height * 0.5f);
         }
 
-        public static void Label(Rect r, string text, GUIStyle style) { GUI.Label(r, text, style); }
+        /// <summary>
+        /// Label that always fits its box: if the text would spill out (too wide for a single line, or too
+        /// tall when wrapped), the font shrinks step by step (down to 60%) instead of overflowing.
+        /// </summary>
+        public static void Label(Rect r, string text, GUIStyle style)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            GUI.Label(r, text, Fit(r, text, style));
+        }
+
+        static readonly Dictionary<GUIStyle, Dictionary<int, GUIStyle>> sized = new Dictionary<GUIStyle, Dictionary<int, GUIStyle>>();
+        static readonly Dictionary<string, int> fitCache = new Dictionary<string, int>();
+        static readonly GUIContent scratch = new GUIContent();
+
+        static GUIStyle Sized(GUIStyle style, int size)
+        {
+            Dictionary<int, GUIStyle> bySize;
+            if (!sized.TryGetValue(style, out bySize)) { bySize = new Dictionary<int, GUIStyle>(); sized[style] = bySize; }
+            GUIStyle st;
+            if (!bySize.TryGetValue(size, out st) || st == null)
+            {
+                st = new GUIStyle(style);
+                st.fontSize = size;
+                bySize[size] = st;
+            }
+            return st;
+        }
+
+        /// <summary>The style (possibly a smaller copy) that makes the text fit inside r.</summary>
+        public static GUIStyle Fit(Rect r, string text, GUIStyle style, float minScale = 0.6f)
+        {
+            if (string.IsNullOrEmpty(text) || r.width <= 2f || style.fontSize <= 0) return style;
+            string key = style.GetHashCode() + "|" + (int)r.width + "|" + (int)r.height + "|" + text;
+            int size;
+            if (!fitCache.TryGetValue(key, out size))
+            {
+                size = style.fontSize;
+                int min = Mathf.Max(10, Mathf.RoundToInt(style.fontSize * minScale));
+                scratch.text = text;
+                bool multiLine = text.IndexOf('\n') >= 0;
+                while (size > min)
+                {
+                    var st = size == style.fontSize ? style : Sized(style, size);
+                    if (style.wordWrap)
+                    {
+                        if (st.CalcHeight(scratch, r.width) <= r.height + 2f) break;
+                    }
+                    else
+                    {
+                        Vector2 sz = st.CalcSize(scratch);
+                        if (sz.x <= r.width + 1f && (!multiLine || sz.y <= r.height + 4f)) break;
+                    }
+                    size--;
+                }
+                if (fitCache.Count > 4000) fitCache.Clear();
+                fitCache[key] = size;
+            }
+            return size == style.fontSize ? style : Sized(style, size);
+        }
+
+        /// <summary>Width a single line of text needs in this style.</summary>
+        public static float TextWidth(string text, GUIStyle style)
+        {
+            scratch.text = text;
+            return style.CalcSize(scratch).x;
+        }
+
+        /// <summary>Height wrapped text needs at this width.</summary>
+        public static float TextHeight(string text, GUIStyle style, float width)
+        {
+            scratch.text = text;
+            return style.CalcHeight(scratch, width);
+        }
 
         public static void Shadowed(Rect r, string text, GUIStyle style, float offset = 4f)
         {
+            style = Fit(r, text, style);
             Color c = style.normal.textColor;
             style.normal.textColor = new Color(0f, 0f, 0f, 0.65f * c.a);
             GUI.Label(new Rect(r.x + offset, r.y + offset, r.width, r.height), text, style);
@@ -215,7 +294,8 @@ namespace LastBastion
             }
             Rounded(r, border, 10f);
             Rounded(new Rect(r.x + 2f, r.y + 2f, r.width - 4f, r.height - 4f), fill, 8f);
-            bool clicked = GUI.Button(r, text, S(fontSize, TextAnchor.MiddleCenter, FontStyle.Bold, ink, true));
+            var bs = S(fontSize, TextAnchor.MiddleCenter, FontStyle.Bold, ink, true);
+            bool clicked = GUI.Button(r, text, Fit(new Rect(r.x + 6f, r.y + 2f, r.width - 12f, r.height - 4f), text, bs));
             if (clicked) AudioManager.Play(Sfx.Click, 0.6f);
             return clicked;
         }

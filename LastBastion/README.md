@@ -1,8 +1,8 @@
-# Last Bastion — Beta
+# Last Bastion — Final
 
 Phoenix Studios · Brian Hunt, Aiden Tjahjono, Micheal Biaggini
 
-A fantasy tower defense game. The Orc Warhost marches down the Ashen Pass toward the Last Bastion. Drag towers onto the battlefield, upgrade them down their paths, command your hero (Sir Aldric or Kaela Swiftwind), and survive **30 waves** ending with the warlord Gorruk Skullsplitter. New players can start with the **Training Grounds** tutorial.
+A fantasy tower defense game in three campaigns of 30 waves each: the Orc Warhost on the Ashen Pass, the Undead Legion in the Weeping Marsh, and both armies united at the **Siege of the Bastion**. Drag towers onto the battlefield, counter each enemy with the right tower, upgrade down three paths, and command one of three heroes (Sir Aldric, Kaela Swiftwind or Archmage Thalor). New players can start with the **Training Grounds** tutorial.
 
 Everything (art, UI, audio, levels) is built from C# at runtime. There are no prefabs, imported art or hand-made scenes to merge, so the whole game lives in `Assets/LastBastion/`.
 
@@ -17,14 +17,14 @@ Everything (art, UI, audio, levels) is built from C# at runtime. There are no pr
 ### Build the executable for demo day
 **File › Build Profiles** › Windows › make sure Title / LevelSelect / Level1 are listed (Title first) › **Build** into a folder outside the project. Copy the **whole** build folder to both booth machines.
 
-### Git: Beta tag
+### Git: Final tag
 ```
-git checkout -b feature/beta
+git checkout -b feature/final
 git add -A
-git commit -m "Beta"
+git commit -m "Final"
 git checkout main
-git merge feature/beta
-git tag Beta
+git merge feature/final
+git tag Final
 git push origin main --tags
 ```
 Commit the `.meta` files Unity generates for the new scripts.
@@ -36,11 +36,14 @@ Commit the `.meta` files Unity generates for the new scripts.
 | Input | Action |
 |---|---|
 | **Drag** a tower card from the shop (right) onto the map | Build it there (green ring = OK, red = blocked). Or click the card, then click the map |
-| 1 / 2 / 3 | Pick Archer / Catapult / Mage to place |
+| 1 / 2 / 3 / 5 | Pick Archer / Catapult / Mage / Bannerhall to place |
 | Left click a tower | Upgrade panel (3 paths, targeting priority, sell) |
 | Left click the hero, the portrait, or H | Hero panel (level, XP, skill tree) |
 | Right click | Move the hero |
-| Q | Hero ability: Shield Slam (Aldric) / Pinning Volley (Kaela). Damage + stun; interrupts boss wind-ups |
+| Q | Hero ability: Shield Slam (Aldric) / Pinning Volley (Kaela) / Banishing Rift (Thalor). Interrupts wind-ups |
+| T, or drag the Reinforcements card | Royal Reinforcements (drop on a road) |
+| G, or click the gatehouse | Drop the War Portcullis (Level 3) |
+| Click a chained tower | Break Malgrath's Soul Chains (3 clicks) |
 | 4 / E, or drag the Dragonfire card | Dragonfire power-up |
 | R, or click the cliff | Trigger the Rockslide |
 | Space | Start / call the next wave (early call = bonus gold) |
@@ -50,7 +53,36 @@ Commit the `.meta` files Unity generates for the new scripts.
 
 ---
 
-## Beta requirements map
+## Final requirements map
+
+| Requirement | Where | What it does |
+|---|---|---|
+| **Everything from Part 3 (Alpha) and Part 4 (Beta)** | all | Every alpha and beta mechanic is still in: title screen, level select, HUD, hero, towers, upgrades, interrupts, all earlier enemies, hazards, bosses, Dragonfire, music and SFX. |
+| **A new level** | `Data/GameData.cs › Levels.Siege`, `Level/LevelManager.cs` | **Siege of the Bastion** (Level Select › Level 3): 30 waves on **two roads at once** (north and south) that meet just before the gate, with orcs and undead fighting together. Its scenery is a siege-torn courtyard with enemy camps at both road ends. Bosses: Brakka **and** Death Knight Varn together (10), the Troll **and** the Abomination together (20), and **Malgrath, the Hollow King** (30). |
+| **3 new enemies, 1 unique mechanic each** | `Units/Enemy.cs`, `Units/EnemyCorpseHurler.cs` | **Grave Rider: Phantom Leap.** When something holds it (hero, footmen, portcullis or a slow), it leaps 3.5 units down the road and shakes the slow off. **Grave Shaman: Soul Link.** It tethers up to 3 allies; they take 40% less damage and the Shaman takes it instead. **Corpse Hurler: Plague Shot.** An interruptible wind-up, then a lobbed corpse: the tower deals half damage for 8s and the plague **spreads** to a neighbouring tower. |
+| **3 new hazards, 1 unique mechanic each** | `Level/SiegeBarrage.cs`, `Level/Portcullis.cs`, `Level/StormSpire.cs` | **Siege Barrage: targets your defenses.** Telegraphed trebuchet strikes on two towers and your hero; impacts knock towers out, burn the hero and crush enemies caught there. **War Portcullis: a hard block.** Click it (or G) to drop it, and the whole horde stops and batters the gate (700 HP, up to 8s), then it takes 35s to winch up. **Storm Spire: a neutral turret.** It strikes whatever has the most health in range, enemy **or your hero**: 220 damage and a stun that interrupts bosses. |
+| **1 new boss, 2 unique mechanics** | `Units/BossMalgrath.cs` | **Malgrath, the Hollow King.** **Phylactery Ward:** at 2/3 and 1/3 health he becomes invulnerable until you shatter three Phylactery crystals beside the road. **Soul Chains:** an interruptible wind-up, then his two strongest nearby towers are chained and can't attack until you **click each one three times**. |
+| **1 new power-up** | `Towers/Reinforcements.cs`, `Units/Soldier.cs` | **Royal Reinforcements.** Drag the banner card onto a road (or press T) and three footmen block it for 15s (two enemies each). Charges (max 2) are earned by **interrupting** enemy wind-ups and by holding every fifth wave. |
+
+### Also new in the final build
+- **Third hero: Archmage Thalor (wizard).** His magic bolts explode on impact. **Q: Banishing Rift** throws a whole group back up the road, slows it, and interrupts wind-ups. Tree: Pyromancy (Fireburst, chaining bolts), Warding (**Arcane Ward** gives nearby towers +15% damage, Mana Shield, Leyline +20% speed) and Chronomancy (cooldown, Deep Rift, Time Lock stun).
+- **Support tower: the Bannerhall** (125g, key 5). It doesn't attack. Towers in its aura deal +15% damage, and it collects gold every 8s while a wave is attacking. Paths:
+  - **Command:** +attack speed, then +30% damage and +range, then Inspire (double speed bursts).
+  - **Treasury:** +50% gold, then +30g each wave, then Royal Mint (double gold, and kills in the aura give +1g).
+  - **Watch:** bigger aura, then sight for invisible enemies, then the **Warding Sigil** (towers in the aura are immune to spears, plague, freezes, knock-outs, chains and the barrage).
+- **Counter system.** Every enemy has a class (Horde, Swift, Armored, Spectral, Caster, Boss):
+  - **Archers** deal **1.5x** to Swift and Caster enemies.
+  - **Catapults** deal **1.5x** to Hordes but only **0.6x** to Swift enemies.
+  - **Mage Towers** deal **1.5x** to Armored and Spectral enemies.
+
+  Counters show on the shop cards and tooltips, in the tower panel, and in every new-enemy intro.
+- **More unique enemies:**
+  - **Wolf Rider – Spear Throw:** a speared tower attacks 40% slower for 6s.
+  - **Ironhide – Shield Wall:** -80% physical damage for 3s every 9s.
+  - **Skeleton – Reassemble:** collapses into a bone pile once and gets back up. Magic kills it for good, and splash smashes the pile.
+  - **Bone Golem:** **huge armor** (75% less physical damage) plus a **Taunt** that forces towers within 4.5 units to shoot it.
+
+## Beta requirements map (still in)
 
 | Requirement | Where | What it does |
 |---|---|---|
@@ -62,6 +94,18 @@ Commit the `.meta` files Unity generates for the new scripts.
 | **1 power-up** | `Towers/DragonfireStrike.cs`, `Level/LevelManager.cs` | **Dragonfire.** Orcs drop **Ember Shards** that fly into the Dragonfire card (max 3 charges). Drag the card onto the map: a dragon's shadow sweeps over and breathes fire for 180 magic damage, leaves burning ground for 4s, and reveals invisible enemies. |
 | **Music / sound effects** | `Core/Audio.cs` | An AudioManager with three procedural music loops (title, battle, boss, cross-faded) and around 30 synthesized sound effects (build hammer, arrows, catapult, magic, hits, deaths, coins, shards, wave horn, boss roar, axe, eruption, rockslide, dragonfire, slam, level up, interrupt, victory/defeat...). There are volume sliders and mute in the pause menu. **Drop a real `.wav`/`.ogg` with the same name into `Assets/LastBastion/Resources/Audio/` to replace any sound** (names are in `Sfx` and `Music`). |
 | **All 30 waves** | `Data/GameData.cs › Levels.AshenPass` | 30 designed waves. New enemies debut at 4 (Wolf Rider), 7 (Ironhide), 11 (War Drummer), 14 (Goblin Sneak) and 18 (Berserker). Bosses at 10 (Brakka), 20 (Troll) and 30 (Gorruk). Orcs get 4.5% tougher each wave. **F10 still skips to the boss wave.** |
+
+## Beta playtest feedback addressed (final build)
+
+| Feedback | Change |
+|---|---|
+| Animations for heroes and enemies | Procedural animation on every unit, with or without art: walking hops and waddles, attack lunges when enemies hit a blocker, a sword lunge for Aldric and bow/staff recoil for Kaela and Thalor, a cast "pop" on hero abilities, a hurt squash on every hit, a dazed wobble while stunned, a spawn pop-in and idle breathing (`Enemy.LateUpdate`, `Hero.AnimateBody`). Hero art still uses its walk frames. |
+| Catapults could stun-lock everything | **Stun diminishing returns:** after any stun ends, an enemy shrugs off new stuns for 2.5s (bosses 5s), and no stun lasts more than 2.5s. **Interrupts still always work**, so timing a stun on a wind-up still matters. Earthshaker stuns for 0.75s and only from the main stone. Siege Engine's extra stones hit for 60%. |
+| Every tower important, nothing broken | The counter system (1.5x / 0.6x by enemy class) makes each tower the answer to something. Bannerhall gold is capped (a third hall onward shares the income). Inspire no longer stacks with Overcharge. |
+| Enemies out-scaled the player | Wave health growth is gentler after wave 16 (wave 30 is now 2.15x instead of 2.3x). Veteran is +20% health instead of +25%. Level 3's two roads use 80% enemy health and 450 starting gold. |
+| Keep the early-call gold on higher difficulties | Calling a wave early now pays gold on **every** difficulty, Veteran included. |
+| Text going off screen or clipping | Every HUD/menu label now **auto-fits**: the font shrinks to fit its box instead of spilling over. Tooltips size to their text and flip sides or clamp to stay on screen. World labels and popups are measured and clamped inside the screen. Advisor toasts grow to fit long messages. Button text fits its button. |
+| UI moving around and feeling jarring | The upgrade/hero panel **keeps the side it opened on** (it no longer flips while the hero walks past the middle of the screen). The bottom of the screen has **fixed slots**: toasts and key hints always appear in the same place, between the two panel areas, and no longer reflow when panels, level-ups or messages appear. The boss bar has a fixed height (wind-up warnings fill a reserved row). Tooltips wait 0.3s before appearing, so sweeping the mouse over the shop doesn't flash them. The off-screen hero arrow no longer flickers at the screen edge. |
 
 ## Heroes and hero select
 
@@ -117,4 +161,4 @@ All balance numbers are in `Scripts/Data/GameData.cs`: `Balance` (gold, timers, 
 ## Notes
 - Placeholder art: all sprites are generated shapes in `Art.cs`. Placeholder audio is synthesized in `Audio.cs`, and each sound can be replaced by a file.
 - The Warden building animation uses `Assets/LastBastion/Resources/Warden_Build.prefab` if you add it (otherwise a code-drawn Warden plays the same timing).
-- Level 3 (Siege of the Bastion) is shown locked on Level Select.
+- All three campaign levels are playable from Level Select. F10 skips to the final boss wave on any level (Malgrath on Level 3).

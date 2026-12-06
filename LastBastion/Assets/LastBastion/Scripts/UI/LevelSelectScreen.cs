@@ -21,7 +21,7 @@ namespace LastBastion
             new LevelCard { Id = Levels.TutorialId, Label = "TRAINING", Name = "Training Grounds", Race = "Tutorial", Setting = "Learn to build, upgrade, command Sir Aldric (the training hero), use Dragonfire and interrupt a boss. 6 short waves.", Boss = "Warchief Brakka", Accent = Palette.HeroGlow, Playable = true },
             new LevelCard { Id = Levels.AshenPassId, Label = "LEVEL 1", Name = "The Ashen Pass", Race = "Orc Warhost", Setting = "30 waves down a scorched mountain road. Ember Vent, Rockslide Cliff and Ash Storms.", Boss = "Gorruk Skullsplitter", Accent = Palette.Ember, Playable = true },
             new LevelCard { Id = Levels.WeepingMarshId, Label = "LEVEL 2", Name = "The Weeping Marsh", Race = "Undead Legion", Setting = "30 waves through fog-drowned graveyards. Wraiths, Banshees and Necromancers. Marsh Gas, the Deadfall tree and Marsh Fog.", Boss = "Vesperine, the Lich Queen", Accent = Palette.Undead, Playable = true },
-            new LevelCard { Id = 3, Label = "LEVEL 3", Name = "Siege of the Bastion", Race = "Both armies, united", Setting = "The walls of the Last Bastion itself, attacked on two lanes at once.", Boss = "Malgrath the Hollow King", Accent = Palette.Magic, Playable = false },
+            new LevelCard { Id = 3, Label = "LEVEL 3", Name = "Siege of the Bastion", Race = "Both armies, united", Setting = "30 waves on TWO roads at once: orcs and undead united. Siege Barrage, the War Portcullis and the Storm Spire.", Boss = "Malgrath, the Hollow King", Accent = Palette.Magic, Playable = true },
         };
 
         int pendingLevel = -1;     // campaign level waiting on a hero pick
@@ -54,7 +54,7 @@ namespace LastBastion
             bool prevEnabled = GUI.enabled;
             GUI.enabled = pendingLevel < 0;   // the hero select overlay owns input while open
 
-            GUI.Label(new Rect(0f, 50f, W, 30f), "THE KINGDOM OF EMBERFALL", UI.S(24, TextAnchor.MiddleCenter, FontStyle.Bold, Palette.Ember));
+            UI.Label(new Rect(0f, 50f, W, 30f), "THE KINGDOM OF EMBERFALL", UI.S(24, TextAnchor.MiddleCenter, FontStyle.Bold, Palette.Ember));
             UI.Shadowed(new Rect(0f, 82f, W, 80f), "Choose Your Battle", UI.S(60, TextAnchor.MiddleCenter, FontStyle.Bold, Palette.Parchment), 4f);
 
             float total = Mathf.Min(1760f, W - 80f);
@@ -87,10 +87,10 @@ namespace LastBastion
             for (int i = 0; i < 4; i++) UI.Disc(new Rect(bx + 6f + i * 20f, by + 30f, 12f, 12f), c.Accent);
 
             float x = r.x + 20f, w = r.width - 40f;
-            GUI.Label(new Rect(x, r.y + 152f, w, 24f), c.Label + "  ·  " + c.Race.ToUpper(), UI.S(16, TextAnchor.MiddleLeft, FontStyle.Bold, c.Accent));
-            GUI.Label(new Rect(x, r.y + 180f, w, 80f), c.Name, UI.S(30, TextAnchor.UpperLeft, FontStyle.Bold, Palette.Parchment, true));
-            GUI.Label(new Rect(x, r.y + 262f, w, 110f), c.Setting, UI.S(18, TextAnchor.UpperLeft, FontStyle.Normal, Palette.Muted, true));
-            GUI.Label(new Rect(x, r.y + 374f, w, 44f), "<color=#A89A86>Boss:</color> " + c.Boss, UI.S(17, TextAnchor.UpperLeft, FontStyle.Bold, Palette.Parchment, true));
+            UI.Label(new Rect(x, r.y + 152f, w, 24f), c.Label + "  ·  " + c.Race.ToUpper(), UI.S(16, TextAnchor.MiddleLeft, FontStyle.Bold, c.Accent));
+            UI.Label(new Rect(x, r.y + 180f, w, 80f), c.Name, UI.S(30, TextAnchor.UpperLeft, FontStyle.Bold, Palette.Parchment, true));
+            UI.Label(new Rect(x, r.y + 262f, w, 110f), c.Setting, UI.S(18, TextAnchor.UpperLeft, FontStyle.Normal, Palette.Muted, true));
+            UI.Label(new Rect(x, r.y + 374f, w, 44f), "<color=#A89A86>Boss:</color> " + c.Boss, UI.S(17, TextAnchor.UpperLeft, FontStyle.Bold, Palette.Parchment, true));
 
             if (c.Playable)
             {
@@ -101,7 +101,7 @@ namespace LastBastion
                     UI.Disc(s, i < stars ? Palette.Gold : new Color(1f, 1f, 1f, 0.08f));
                     UI.Circle(s, i < stars ? Palette.Hex("#FFE9A0") : Palette.PanelBorder, 2f);
                 }
-                GUI.Label(new Rect(x + 134f, r.y + 424f, w - 134f, 32f), stars + "/3 on " + GameSession.CurrentDifficulty, UI.S(15, TextAnchor.MiddleLeft, FontStyle.Normal, Palette.Dim));
+                UI.Label(new Rect(x + 134f, r.y + 424f, w - 134f, 32f), stars + "/3 on " + GameSession.CurrentDifficulty, UI.S(15, TextAnchor.MiddleLeft, FontStyle.Normal, Palette.Dim));
                 if (UI.Button(new Rect(x, r.yMax - 92f, w, 68f), c.Id == Levels.TutorialId ? "Train" : "Play", BtnKind.Accent, 28))
                 {
                     if (c.Id == Levels.TutorialId)
@@ -117,7 +117,7 @@ namespace LastBastion
                 Rect lockR = new Rect(x, r.yMax - 92f, w, 68f);
                 UI.Rounded(lockR, new Color(0f, 0f, 0f, 0.35f), 10f);
                 UI.Outline(lockR, Palette.PanelBorder, 2f, 10f);
-                GUI.Label(lockR, "LOCKED\n<size=15><color=#A89A86>coming in the full release</color></size>", UI.S(21, TextAnchor.MiddleCenter, FontStyle.Bold, Palette.Dim));
+                UI.Label(lockR, "LOCKED\n<size=15><color=#A89A86>coming in the full release</color></size>", UI.S(21, TextAnchor.MiddleCenter, FontStyle.Bold, Palette.Dim));
             }
         }
 
@@ -126,15 +126,16 @@ namespace LastBastion
         void DrawHeroSelect(float W, float H)
         {
             UI.Veil(0.7f);
-            float w = Mathf.Min(1280f, W - 60f), h = 780f;
+            float w = Mathf.Min(1800f, W - 60f), h = 780f;
             Rect r = new Rect((W - w) * 0.5f, (H - h) * 0.5f, w, h);
             UI.Panel(r, true);
             var level = Levels.Get(pendingLevel);
-            GUI.Label(new Rect(r.x, r.y + 18f, w, 28f), level.Name.ToUpper(), UI.S(20, TextAnchor.MiddleCenter, FontStyle.Bold, Palette.Ember));
+            UI.Label(new Rect(r.x, r.y + 18f, w, 28f), level.Name.ToUpper(), UI.S(20, TextAnchor.MiddleCenter, FontStyle.Bold, Palette.Ember));
             UI.Shadowed(new Rect(r.x, r.y + 46f, w, 60f), "Choose Your Hero", UI.S(46, TextAnchor.MiddleCenter, FontStyle.Bold, Palette.Parchment), 3f);
 
-            float gap = 28f;
-            float cw = (w - 80f - gap) / 2f, ch = 540f;
+            float gap = 24f;
+            int n = HeroData.All.Length;
+            float cw = (w - 80f - gap * (n - 1)) / n, ch = 540f;
             for (int i = 0; i < HeroData.All.Length; i++)
             {
                 var d = HeroData.All[i];
@@ -153,11 +154,11 @@ namespace LastBastion
                 HUD.DrawHeroFace(face, d, false);
 
                 float tx = face.xMax + 22f, tw = c.xMax - tx - 20f;
-                GUI.Label(new Rect(tx, c.y + 24f, tw, 40f), d.Name, UI.S(30, TextAnchor.MiddleLeft, FontStyle.Bold, Palette.Parchment, true));
-                GUI.Label(new Rect(tx, c.y + 66f, tw, 24f), d.Title.ToUpper() + "  ·  " + d.Role, UI.S(16, TextAnchor.MiddleLeft, FontStyle.Bold, d.Glow));
-                GUI.Label(new Rect(tx, c.y + 96f, tw, 70f), d.Blurb, UI.S(16, TextAnchor.UpperLeft, FontStyle.Normal, Palette.Muted, true));
+                UI.Label(new Rect(tx, c.y + 24f, tw, 40f), d.Name, UI.S(30, TextAnchor.MiddleLeft, FontStyle.Bold, Palette.Parchment, true));
+                UI.Label(new Rect(tx, c.y + 66f, tw, 24f), d.Title.ToUpper() + "  ·  " + d.Role, UI.S(16, TextAnchor.MiddleLeft, FontStyle.Bold, d.Glow));
+                UI.Label(new Rect(tx, c.y + 92f, tw, 88f), d.Blurb, UI.S(15, TextAnchor.UpperLeft, FontStyle.Normal, Palette.Muted, true));
 
-                float y = c.y + 178f, lx = c.x + 24f, lw = c.width - 48f;
+                float y = c.y + 184f, lx = c.x + 24f, lw = c.width - 48f;
                 StatBar(new Rect(lx, y, lw, 24f), "Health", d.BaseHp / 420f, Mathf.RoundToInt(d.BaseHp).ToString());
                 StatBar(new Rect(lx, y + 30f, lw, 24f), "Damage / sec", (d.Damage / d.AttackInterval) / 30f, (d.Damage / d.AttackInterval).ToString("0"));
                 StatBar(new Rect(lx, y + 60f, lw, 24f), "Speed", d.Speed / 4.6f, d.Speed.ToString("0.0"));
@@ -167,18 +168,18 @@ namespace LastBastion
 
                 Rect ab = new Rect(lx, y, lw, 104f);
                 UI.Rounded(ab, new Color(0f, 0f, 0f, 0.3f), 10f);
-                GUI.Label(new Rect(ab.x + 14f, ab.y + 8f, ab.width - 28f, 26f), "<color=#A89A86>Q:</color> " + d.AbilityName + "   <size=15><color=#A89A86>" + d.AbilityCooldown.ToString("0") + "s cooldown</color></size>", UI.S(20, TextAnchor.MiddleLeft, FontStyle.Bold, Palette.Gold));
-                GUI.Label(new Rect(ab.x + 14f, ab.y + 36f, ab.width - 28f, 64f), d.AbilityDesc, UI.S(16, TextAnchor.UpperLeft, FontStyle.Normal, Palette.Parchment, true));
+                UI.Label(new Rect(ab.x + 14f, ab.y + 8f, ab.width - 28f, 26f), "<color=#A89A86>Q:</color> " + d.AbilityName + "   <size=15><color=#A89A86>" + d.AbilityCooldown.ToString("0") + "s cooldown</color></size>", UI.S(20, TextAnchor.MiddleLeft, FontStyle.Bold, Palette.Gold));
+                UI.Label(new Rect(ab.x + 14f, ab.y + 36f, ab.width - 28f, 64f), d.AbilityDesc, UI.S(16, TextAnchor.UpperLeft, FontStyle.Normal, Palette.Parchment, true));
                 y += 116f;
 
-                GUI.Label(new Rect(lx, y, lw, 24f), "LEVEL-UP TREE", UI.S(14, TextAnchor.MiddleLeft, FontStyle.Bold, Palette.Dim));
+                UI.Label(new Rect(lx, y, lw, 24f), "LEVEL-UP TREE", UI.S(14, TextAnchor.MiddleLeft, FontStyle.Bold, Palette.Dim));
                 float bw = (lw - 16f) / 3f;
                 for (int b = 0; b < 3; b++)
                 {
                     Rect br = new Rect(lx + b * (bw + 8f), y + 26f, bw, 38f);
                     Color bc = Palette.Branch(b);
                     UI.Rounded(br, new Color(bc.r * 0.25f, bc.g * 0.25f, bc.b * 0.25f, 1f), 8f);
-                    GUI.Label(br, d.BranchNames[b] + "\n<size=12><color=#A89A86>" + d.Tree[b, 2].Name + "</color></size>", UI.S(15, TextAnchor.MiddleCenter, FontStyle.Bold, bc));
+                    UI.Label(br, d.BranchNames[b] + "\n<size=12><color=#A89A86>" + d.Tree[b, 2].Name + "</color></size>", UI.S(15, TextAnchor.MiddleCenter, FontStyle.Bold, bc));
                 }
 
                 if (GUI.Button(c, GUIContent.none, GUIStyle.none) && heroChoice != d.Id)
@@ -197,23 +198,23 @@ namespace LastBastion
                 GameSession.SelectedLevel = pendingLevel;
                 SceneRouter.Go(SceneNames.Level1);
             }
-            GUI.Label(new Rect(r.x + 260f, by, w - 260f - 440f, 64f), "The Training Grounds always use Sir Aldric.", UI.S(15, TextAnchor.MiddleCenter, FontStyle.Italic, Palette.Dim, true));
+            UI.Label(new Rect(r.x + 260f, by, w - 260f - 440f, 64f), "The Training Grounds always use Sir Aldric. Thalor's Arcane Ward and the Bannerhall both make towers stronger.", UI.S(15, TextAnchor.MiddleCenter, FontStyle.Italic, Palette.Dim, true));
         }
 
         static void StatBar(Rect r, string label, float frac, string value)
         {
-            GUI.Label(new Rect(r.x, r.y, 170f, r.height), label, UI.S(15, TextAnchor.MiddleLeft, FontStyle.Normal, Palette.Muted));
+            UI.Label(new Rect(r.x, r.y, 170f, r.height), label, UI.S(15, TextAnchor.MiddleLeft, FontStyle.Normal, Palette.Muted));
             Rect bar = new Rect(r.x + 176f, r.y + 7f, r.width - 176f - 110f, 10f);
             UI.Bar(bar, Mathf.Clamp01(frac), Palette.Gold, new Color(0f, 0f, 0f, 0.5f));
-            GUI.Label(new Rect(bar.xMax + 10f, r.y, 100f, r.height), value, UI.S(15, TextAnchor.MiddleLeft, FontStyle.Bold, Palette.Parchment));
+            UI.Label(new Rect(bar.xMax + 10f, r.y, 100f, r.height), value, UI.S(15, TextAnchor.MiddleLeft, FontStyle.Bold, Palette.Parchment));
         }
 
         void DrawDifficulty(float W)
         {
             float y = 800f;
-            GUI.Label(new Rect(0f, y, W, 30f), "DIFFICULTY", UI.S(20, TextAnchor.MiddleCenter, FontStyle.Bold, Palette.Dim));
+            UI.Label(new Rect(0f, y, W, 30f), "DIFFICULTY", UI.S(20, TextAnchor.MiddleCenter, FontStyle.Bold, Palette.Dim));
             string[] names = { "Recruit", "Warden", "Veteran" };
-            string[] notes = { "Orcs have 20% less health", "The intended challenge", "+25% orc health, 10 lives, no early-call gold" };
+            string[] notes = { "Enemies have 20% less health", "The intended challenge", "+20% enemy health and 10 lives (early-call gold still pays)" };
             float bw = 240f, gap = 16f;
             float x0 = (W - (3f * bw + 2f * gap)) * 0.5f;
             for (int i = 0; i < 3; i++)
@@ -224,7 +225,7 @@ namespace LastBastion
                 if (UI.Button(b, names[i], on ? BtnKind.Accent : BtnKind.Ghost, 24)) GameSession.CurrentDifficulty = d;
             }
             int idx = (int)GameSession.CurrentDifficulty;
-            GUI.Label(new Rect(0f, y + 102f, W, 30f), notes[idx], UI.S(20, TextAnchor.MiddleCenter, FontStyle.Italic, Palette.Muted));
+            UI.Label(new Rect(0f, y + 102f, W, 30f), notes[idx], UI.S(20, TextAnchor.MiddleCenter, FontStyle.Italic, Palette.Muted));
         }
     }
 }

@@ -25,14 +25,14 @@ namespace LastBastion
                 switch (CurrentDifficulty)
                 {
                     case Difficulty.Recruit: return 0.8f;
-                    case Difficulty.Veteran: return 1.25f;
+                    case Difficulty.Veteran: return 1.2f;
                     default: return 1f;
                 }
             }
         }
 
         public static int StartLives => CurrentDifficulty == Difficulty.Veteran ? 10 : 20;
-        public static bool EarlyCallBonus => CurrentDifficulty != Difficulty.Veteran;
+        public static bool EarlyCallBonus => true;   // early-call gold on every difficulty
 
         static string StarKey(int level, Difficulty d) => "LB_L" + level + "_" + d + "_stars";
 
