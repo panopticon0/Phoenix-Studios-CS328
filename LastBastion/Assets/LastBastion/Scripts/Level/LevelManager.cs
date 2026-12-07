@@ -141,6 +141,7 @@ namespace LastBastion
         SpriteRenderer gateFlash;
         Transform ghost;
         SpriteRenderer ghostBase, ghostRoof, ghostRange;
+        readonly SpriteRenderer[] ghostOutline = new SpriteRenderer[4];
         readonly HashSet<EnemyType> seenTypes = new HashSet<EnemyType>();
 
         void Awake()
@@ -325,6 +326,22 @@ namespace LastBastion
             Art.Make("ghostRangeFill", ghostRange.transform, Art.Circle, new Color(1f, 1f, 1f, 0.08f), Vector2.zero, Vector2.one, 29);
             ghostBase = Art.Make("ghostBase", ghost, Art.Square, new Color(1f, 1f, 1f, 0.6f), Vector2.zero, Vector2.one * 1.2f, 31);
             ghostRoof = Art.Make("ghostRoof", ghost, Art.Circle, new Color(1f, 1f, 1f, 0.8f), Vector2.zero, Vector2.one * 0.7f, 32);
+            // Placement footprint outline
+            ghostOutline[0] = Art.Make("outlineTop", ghost, Art.Square,
+                Color.white, new Vector2(0f, 0.6f),
+                new Vector2(1.2f, 0.05f), 33);
+
+            ghostOutline[1] = Art.Make("outlineBottom", ghost, Art.Square,
+                Color.white, new Vector2(0f, -0.6f),
+                new Vector2(1.2f, 0.05f), 33);
+
+            ghostOutline[2] = Art.Make("outlineLeft", ghost, Art.Square,
+                Color.white, new Vector2(-0.6f, 0f),
+                new Vector2(0.05f, 1.2f), 33);
+
+            ghostOutline[3] = Art.Make("outlineRight", ghost, Art.Square,
+                Color.white, new Vector2(0.6f, 0f),
+                new Vector2(0.05f, 1.2f), 33);
             ghost.gameObject.SetActive(false);
 
             // The Last Bastion (gate on the right edge)
@@ -919,12 +936,55 @@ namespace LastBastion
             ghostRange.transform.localScale = Vector3.one * radius * 2f;
             ghostRange.color = new Color(c.r, c.g, c.b, 0.7f);
             ghostBase.enabled = ghostRoof.enabled = !PlacingPower && !PlacingReinforce;
-            if (PlacingPower) ghostRange.color = valid ? new Color(1f, 0.55f, 0.15f, 0.9f) : new Color(1f, 0.35f, 0.3f, 0.7f);
-            else if (PlacingReinforce) ghostRange.color = valid ? new Color(0.55f, 0.75f, 1f, 0.9f) : new Color(1f, 0.35f, 0.3f, 0.7f);
+            // Update placement outline
+            foreach (var edge in ghostOutline)
+            {
+                edge.enabled = !PlacingPower && !PlacingReinforce;
+                edge.color = c;
+            }
+            if (PlacingPower)
+            {
+                ghostRange.color = valid
+                    ? new Color(1f, 0.55f, 0.15f, 0.9f)
+                    : new Color(1f, 0.35f, 0.3f, 0.7f);
+            }
+            else if (PlacingReinforce)
+            {
+                ghostRange.color = valid
+                    ? new Color(0.55f, 0.75f, 1f, 0.9f)
+                    : new Color(1f, 0.35f, 0.3f, 0.7f);
+            }
             else
             {
+                Sprite art = Art.LoadTower(PlacingType);
+
+                // Placement square
+                ghostBase.sprite = Art.Square;
+                ghostBase.transform.localScale = Vector3.one * 1.2f;
+                ghostBase.transform.localPosition = Vector3.zero;
                 ghostBase.color = new Color(c.r, c.g, c.b, 0.55f);
-                ghostRoof.color = TowerData.Get(PlacingType).Roof;
+
+                ghostRoof.enabled = true;
+
+                if (art != null)
+                {
+                    // Actual tower artwork
+                    ghostRoof.sprite = art;
+                    ghostRoof.transform.localScale = Vector3.one * 1.0f;
+                    ghostRoof.transform.localPosition = new Vector3(0f, 0.2f, 0f);
+
+                    ghostRoof.color = valid
+                        ? new Color(1f, 1f, 1f, 0.85f)
+                        : new Color(1f, 0.35f, 0.3f, 0.65f);
+                }
+                else
+                {
+                    // Original placeholder
+                    ghostRoof.sprite = Art.Circle;
+                    ghostRoof.transform.localScale = Vector3.one * 0.7f;
+                    ghostRoof.transform.localPosition = Vector3.zero;
+                    ghostRoof.color = TowerData.Get(PlacingType).Roof;
+                }
             }
         }
 

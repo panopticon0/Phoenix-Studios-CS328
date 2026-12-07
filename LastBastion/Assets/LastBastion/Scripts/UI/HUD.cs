@@ -296,7 +296,7 @@ namespace LastBastion
                 bool hover = r.Contains(Event.current.mousePosition);
                 UI.Rounded(r, active ? new Color(0.35f, 0.22f, 0.12f, 1f) : hover ? new Color(1f, 1f, 1f, 0.08f) : new Color(1f, 1f, 1f, 0.03f), 10f);
                 UI.Outline(r, active ? Palette.Ember : hover ? Palette.Muted : Palette.PanelBorder, active ? 3f : 2f, 10f);
-                TowerIcon(new Rect(r.x + 8f, r.y + 10f, 64f, 64f), def, afford);
+                TowerIcon(new Rect(r.x + 8f, r.y + 10f, 64f, 64f), def, afford, type);
                 int key = i < 3 ? i + 1 : 5;
                 UI.Label(new Rect(r.x + 80f, r.y + 6f, r.width - 84f, 26f), def.Name, UI.S(19, TextAnchor.MiddleLeft, FontStyle.Bold, afford ? Palette.Parchment : Palette.Dim));
                 UI.Label(new Rect(r.x + 80f, r.y + 30f, r.width - 84f, 24f), def.Cost + " gold  <color=#A89A86><size=14>[" + key + "]</size></color>", UI.S(18, TextAnchor.MiddleLeft, FontStyle.Bold, afford ? Palette.Gold : Palette.Bad));
@@ -433,19 +433,49 @@ namespace LastBastion
             }
         }
 
-        void TowerIcon(Rect r, TowerDef def, bool lit)
+        void TowerIcon(Rect r, TowerDef def, bool lit, TowerType type)
         {
-            UI.Rounded(r, lit ? Palette.StoneDark : Palette.Hex("#3A332E"), 8f);
-            UI.Rounded(new Rect(r.x + 7f, r.y + 7f, r.width - 14f, r.height - 14f), lit ? Palette.Stone : Palette.Hex("#5A524A"), 6f);
-            float s = r.width * 0.5f;
-            if (def.Support)
+            // Load tower artwork
+            var art = Art.LoadTower(type);
+
+            if (art != null)
             {
-                UI.Rounded(new Rect(r.center.x - s * 0.5f, r.center.y - s * 0.4f, s, s * 0.8f), lit ? def.Roof : Palette.Hex("#4A443E"), 4f);
-                UI.Fill(new Rect(r.center.x - 2f, r.y + r.height * 0.18f, 4f, r.height * 0.5f), lit ? Palette.Hex("#5A3A22") : Palette.Dim);
-                UI.Rounded(new Rect(r.center.x + 2f, r.y + r.height * 0.18f, s * 0.45f, s * 0.35f), lit ? Palette.Gold : Palette.Dim, 2f);
+                UI.Rounded(r, Palette.StoneDark, 8f);
+
+                Color prev = GUI.color;
+
+                GUI.color = lit ? Color.white
+                    : new Color(0.45f, 0.45f, 0.45f, 1f);
+
+                GUI.DrawTexture(r, art.texture, ScaleMode.ScaleToFit, true);
+
+                GUI.color = prev;
                 return;
             }
-            UI.Disc(new Rect(r.center.x - s * 0.5f, r.center.y - s * 0.5f, s, s), lit ? def.Roof : Palette.Hex("#4A443E"));
+
+            // Original placeholder artwork
+            UI.Rounded(r, lit ? Palette.StoneDark : Palette.Hex("#3A332E"), 8f);
+            UI.Rounded(new Rect(r.x + 7f, r.y + 7f, r.width - 14f, r.height - 14f),
+                lit ? Palette.Stone : Palette.Hex("#5A524A"), 6f);
+
+            float s = r.width * 0.5f;
+
+            if (def.Support)
+            {
+                UI.Rounded(new Rect(r.center.x - s * 0.5f, r.center.y - s * 0.4f, s, s * 0.8f),
+                    lit ? def.Roof : Palette.Hex("#4A443E"), 4f);
+
+                UI.Fill(new Rect(r.center.x - 2f, r.y + r.height * 0.18f, 4f, r.height * 0.5f),
+                    lit ? Palette.Hex("#5A3A22") : Palette.Dim);
+
+                UI.Rounded(new Rect(r.center.x + 2f, r.y + r.height * 0.18f, s * 0.45f, s * 0.35f),
+                    lit ? Palette.Gold : Palette.Dim, 2f);
+
+                return;
+            }
+
+            UI.Disc(new Rect(r.center.x - s * 0.5f, r.center.y - s * 0.5f, s, s),
+                lit ? def.Roof : Palette.Hex("#4A443E"));
         }
 
         // ================================================================== Wave box (Bloons "play" corner)
@@ -662,7 +692,7 @@ namespace LastBastion
             UI.Label(new Rect(x, y, w, 22f), (tw.Def.Support ? "Gold earned " + tw.GoldEarned : tw.Kills + " defeated") + "  ·  invested " + tw.Invested + "g", UI.S(16, TextAnchor.MiddleLeft, FontStyle.Normal, Palette.Dim));
             y += 28f;
 
-            TowerIcon(new Rect(x, y, 70f, 70f), tw.Def, true);
+            TowerIcon(new Rect(x, y, 70f, 70f), tw.Def, true, tw.Type);
             string kind = tw.Kind == DamageKind.Magic ? "magic" : tw.Kind == DamageKind.True ? "armor-piercing" : "physical";
             if (tw.Def.Support)
             {

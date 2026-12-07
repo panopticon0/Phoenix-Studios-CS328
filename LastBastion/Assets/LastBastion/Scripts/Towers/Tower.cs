@@ -87,7 +87,7 @@ namespace LastBastion
         SpriteRenderer rangeRing, disabledMark1, disabledMark2, slowRing, glow, chargeRing, chargeBack, rallyGlow;
         readonly List<SpriteRenderer> tint = new List<SpriteRenderer>();
         readonly List<Color> tintBase = new List<Color>();
-        readonly SpriteRenderer[,] pips = new SpriteRenderer[3, 3];
+        readonly SpriteRenderer[] upgradeArt = new SpriteRenderer[3];
 
         LevelManager LM => LevelManager.I;
 
@@ -114,6 +114,66 @@ namespace LastBastion
             tint.Add(sr);
             tintBase.Add(c);
             return sr;
+        }
+
+        // Load tower artwork
+        void BuildTowerArt()
+        {
+            string folder = Type == TowerType.Support
+                ? "Bannerhall"
+                : Type.ToString();
+
+            string path = "Towers/" + folder + "/";
+
+            Sprite baseSprite = Art.Load(path + "base");
+
+            if (baseSprite == null)
+                return;
+
+            foreach (var sr in tint)
+                sr.enabled = false;
+
+            Vector2 position = new Vector2(0f, 0.2f);
+            Vector2 size = Vector2.one * 1.0f;
+
+            Part("TowerBase", baseSprite, Color.white,
+                position, size, 24);
+
+            upgradeArt[0] = Part("PowerArt", null, Color.white,
+                position, size, 25);
+
+            upgradeArt[1] = Part("SpeedArt", null, Color.white,
+                position, size, 26);
+
+            upgradeArt[2] = Part("UtilityArt", null, Color.white,
+                position, size, 27);
+        }
+
+        // Update artwork based on purchased upgrades
+        void UpdateTowerArt()
+        {
+            string folder = Type == TowerType.Support
+                ? "Bannerhall"
+                : Type.ToString();
+
+            string[] branches = { "power", "speed", "utility" };
+
+            for (int i = 0; i < 3; i++)
+            {
+                if (upgradeArt[i] == null)
+                    continue;
+
+                if (Levels[i] == 0)
+                {
+                    upgradeArt[i].sprite = null;
+                    continue;
+                }
+
+                string path = "Towers/" + folder + "/"
+                    + branches[i] + "_" + Levels[i];
+
+                upgradeArt[i].sprite = Art.Load(path);
+            }
         }
 
         void BuildVisuals()
@@ -166,6 +226,8 @@ namespace LastBastion
                     break;
             }
 
+            BuildTowerArt();
+
             // Debuff and ward marks
             plagueGlow = Art.Make("plague", transform, Art.Glow, new Color(0.55f, 0.9f, 0.35f, 0.7f), Vector2.zero, Vector2.one * 1.8f, 19);
             chainMark = Art.Make("chains", transform, Art.Ring, new Color(0.5f, 1f, 0.85f, 1f), Vector2.zero, Vector2.one * 1.35f, 20);
@@ -173,11 +235,7 @@ namespace LastBastion
             spearMark = Art.Make("spear", transform, Art.Square, Palette.Hex("#C8C2BA"), new Vector2(0.2f, 0.3f), new Vector2(0.7f, 0.07f), 20, 35f);
             plagueGlow.enabled = chainMark.enabled = wardMark.enabled = spearMark.enabled = false;
 
-            // Upgrade pips: three columns (Power, Speed, Utility) of three dots under the tower.
-            for (int b = 0; b < 3; b++)
-                for (int tier = 0; tier < 3; tier++)
-                    pips[b, tier] = Art.Make("pip", transform, Art.Circle, new Color(0f, 0f, 0f, 0.6f), new Vector2(-0.28f + b * 0.28f, -0.74f - tier * 0.16f), Vector2.one * 0.13f, 18);
-
+           
             // Tier-3 ability charge clock (top-right corner)
             chargeBack = Art.Make("chargeBack", transform, Art.Circle, new Color(0f, 0f, 0f, 0.6f), new Vector2(0.62f, 0.62f), Vector2.one * 0.42f, 18);
             chargeRing = Art.Make("charge", transform, Art.Radial(0f), Palette.HeroGlow, new Vector2(0.62f, 0.62f), Vector2.one * 0.36f, 19);
@@ -284,9 +342,8 @@ namespace LastBastion
             Interval = Def.Interval / (1f + speedBonus);
             Range = Def.Support ? AuraRadius : Def.Range * rangeMult;
 
-            for (int b = 0; b < 3; b++)
-                for (int tier = 0; tier < 3; tier++)
-                    pips[b, tier].color = Levels[b] > tier ? Palette.Branch(b) : new Color(0f, 0f, 0f, 0.6f);
+            // Update tower artwork
+            UpdateTowerArt();
         }
 
         /// <summary>Text lines for the HUD tower panel.</summary>

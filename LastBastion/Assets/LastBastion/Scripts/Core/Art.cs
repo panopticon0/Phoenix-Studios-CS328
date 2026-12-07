@@ -93,6 +93,15 @@ namespace LastBastion
             return s;
         }
 
+        public static Sprite LoadTower(TowerType type)
+        {
+            string folder = type == TowerType.Support
+                ? "Bannerhall"
+                : type.ToString();
+
+            return Load("Towers/" + folder + "/base");
+        }
+
         /// <summary>
         /// Same as Make, but uses real art if Resources/Art/<artName> exists.
         /// Real art is drawn in its own colors (white tint); the fallback shape keeps the old tint.
