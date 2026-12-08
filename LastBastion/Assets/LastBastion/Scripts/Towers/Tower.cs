@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace LastBastion
 {
@@ -88,6 +89,7 @@ namespace LastBastion
         readonly List<SpriteRenderer> tint = new List<SpriteRenderer>();
         readonly List<Color> tintBase = new List<Color>();
         readonly SpriteRenderer[] upgradeArt = new SpriteRenderer[3];
+        SpriteRenderer towerBaseRenderer;
 
         LevelManager LM => LevelManager.I;
 
@@ -136,8 +138,14 @@ namespace LastBastion
             Vector2 position = new Vector2(0f, 0.2f);
             Vector2 size = Vector2.one * 1.0f;
 
-            Part("TowerBase", baseSprite, Color.white,
-                position, size, 24);
+            // Group tower artwork for Y-based sorting
+            Transform artwork = new GameObject("TowerArtwork").transform;
+            artwork.SetParent(transform, false);
+
+            SortingGroup sorting = artwork.gameObject.AddComponent<SortingGroup>();
+            sorting.sortingOrder = 24;
+
+            towerBaseRenderer = Part("TowerBase", baseSprite, Color.white, position, size, 24);
 
             upgradeArt[0] = Part("PowerArt", null, Color.white,
                 position, size, 25);
@@ -147,6 +155,7 @@ namespace LastBastion
 
             upgradeArt[2] = Part("UtilityArt", null, Color.white,
                 position, size, 27);
+            ApplyTowerSorting();
         }
 
         // Update artwork based on purchased upgrades
@@ -174,6 +183,21 @@ namespace LastBastion
 
                 upgradeArt[i].sprite = Art.Load(path);
             }
+        }
+
+        void ApplyTowerSorting()
+        {
+            int sortBase = 10000 - Mathf.RoundToInt(transform.position.y * 100f);
+
+            if (towerBaseRenderer != null) towerBaseRenderer.sortingOrder = sortBase + 24;
+            if (upgradeArt[0] != null) upgradeArt[0].sortingOrder = sortBase + 25;
+            if (upgradeArt[1] != null) upgradeArt[1].sortingOrder = sortBase + 26;
+            if (upgradeArt[2] != null) upgradeArt[2].sortingOrder = sortBase + 27;
+        }
+
+        void LateUpdate()
+        {
+            ApplyTowerSorting();
         }
 
         void BuildVisuals()

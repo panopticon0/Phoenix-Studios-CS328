@@ -1029,6 +1029,11 @@ namespace LastBastion
             var tower = Tower.Create(type, plot, world);
             plot.Tower = tower;
             Towers.Add(tower);
+            // Hide construction plot artwork
+            foreach (var sr in plot.GetComponentsInChildren<SpriteRenderer>())
+            {
+                sr.enabled = false;
+            }
             Fx.Burst(plot.Position, new Color(1f, 0.85f, 0.6f, 0.8f), 0.8f, 2.4f, 0.35f);
             Fx.Burst(plot.Position, new Color(0.5f, 0.45f, 0.4f, 0.6f), 1f, 2f, 0.6f, Art.Circle, 16);
             if (CamCtl != null) CamCtl.Shake(0.12f, 0.06f);
