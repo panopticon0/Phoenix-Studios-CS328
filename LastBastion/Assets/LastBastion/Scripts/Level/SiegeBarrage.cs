@@ -5,7 +5,7 @@ namespace LastBastion
 {
     /// <summary>
     /// Hazard (Siege of the Bastion): the Siege Barrage. Unique mechanic: the enemy's trebuchets beyond
-    /// the walls target YOUR DEFENSES. Every ~32s during a wave, three flaming stones are called in: two
+    /// the walls target YOUR DEFENSES. Every ~45s during a wave, three flaming stones are called in: two
     /// on random towers and one on the hero (or the road). Red target rings count down for 2.5s, then
     /// each impact knocks towers out for 4s, burns the hero, and also crushes any enemies standing there.
     /// Warded towers (Bannerhall: Warding Sigil) shrug it off. Move the hero out; lure enemies in.

@@ -6,7 +6,7 @@ namespace LastBastion
     /// Hazard (Siege of the Bastion): the War Portcullis. Unique mechanic: a player-dropped HARD BLOCK.
     /// Click the gatehouse (or press G) to slam the iron grate down across the road: every enemy that
     /// reaches it stops and batters it for up to 8 seconds, bunching the whole horde up for splash.
-    /// The grate has 700 HP (bosses hit it three times as hard); when it breaks or the time runs out
+    /// The grate has 900 HP (bosses hit it three times as hard); when it breaks or the time runs out
     /// it winches back up and takes 35 seconds to reset.
     /// </summary>
     public class Portcullis : MonoBehaviour

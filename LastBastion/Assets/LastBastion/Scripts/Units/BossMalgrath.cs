@@ -6,21 +6,21 @@ namespace LastBastion
     /// <summary>
     /// Malgrath, the Hollow King (Siege of the Bastion, wave 30). Two unique mechanics:
     ///  1. Phylactery Ward: at 2/3 and 1/3 health he raises a ward and three Phylactery crystals
-    ///     beside the road. While any crystal stands he can't be damaged (he keeps marching at 60% speed).
+    ///     beside the road. While any crystal stands he can't be damaged (he keeps marching at 45% speed).
     ///     Shatter the crystals to drop the ward. Mage Towers deal 1.5x to them (spectral).
-    ///  2. Soul Chains: every 16s (while unwarded) he winds up for 2s, then chains the two strongest
+    ///  2. Soul Chains: every 22s (while unwarded) he winds up for 2s, then chains the two strongest
     ///     towers within 7 units. A chained tower can't attack until you CLICK it three times to break
-    ///     the chains (or 12s pass). Interruptible: stun him during the wind-up. Warded towers resist.
+    ///     the chains (or 8s pass). Interruptible: stun him during the wind-up. Warded towers resist.
     /// </summary>
     public class BossMalgrath : Enemy
     {
-        const float ChainInterval = 16f;
+        const float ChainInterval = 22f;
         const float ChainWindUp = 2f;
         const float ChainRange = 7f;
-        const float ChainTime = 12f;
+        const float ChainTime = 8f;
         static readonly float[] WardAt = { 2f / 3f, 1f / 3f };
 
-        float chainTimer = 8f, wind;
+        float chainTimer = 12f, wind;
         int wardsRaised;
         bool warded;
         readonly List<Enemy> crystals = new List<Enemy>();
@@ -33,7 +33,7 @@ namespace LastBastion
         public override string WindUpName => wind > 0f ? "SOUL CHAINS" : "";
         public override float WindUpProgress => wind > 0f ? 1f - wind / ChainWindUp : 0f;
         protected override bool CanMove => wind <= 0f;
-        protected override float SpeedMultiplier => warded ? 0.6f : 1f;
+        protected override float SpeedMultiplier => warded ? 0.45f : 1f;
         public int CrystalsLeft { get { int n = 0; foreach (var c in crystals) if (c != null && c.Alive) n++; return n; } }
 
         protected override void Setup(EnemyType type, PathRoute route, int wave)

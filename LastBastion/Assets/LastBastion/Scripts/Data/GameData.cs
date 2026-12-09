@@ -80,8 +80,8 @@ namespace LastBastion
         public const int BannerIncome = 6; public const float BannerIncomeInterval = 8f;
 
         // Level 3 hazards
-        public const float PortcullisHp = 700f, PortcullisHold = 8f, PortcullisRecharge = 35f;
-        public const float BarrageInterval = 32f, BarrageWarning = 2.5f, BarrageRadius = 1.4f, BarrageTowerKO = 4f, BarrageHeroDamage = 80f, BarrageEnemyDamage = 120f;
+        public const float PortcullisHp = 900f, PortcullisHold = 10f, PortcullisRecharge = 28f;
+        public const float BarrageInterval = 45f, BarrageWarning = 3f, BarrageRadius = 1.4f, BarrageTowerKO = 3f, BarrageHeroDamage = 60f, BarrageEnemyDamage = 120f;
         public const float SpireInterval = 11f, SpireRange = 6f, SpireDamage = 220f, SpireStun = 1f, SpireHeroDamage = 70f;
 
         // Power-up 2: Royal Reinforcements
@@ -329,7 +329,7 @@ namespace LastBastion
             Class = EnemyClass.Boss,
             Name = "Malgrath, the Hollow King", ShortName = "Malgrath", Mechanic = "Phylactery Ward; Soul Chains (interruptible)",
             Intro = "Malgrath, the Hollow King! At 2/3 and 1/3 health he raises a PHYLACTERY WARD: he can't be hurt until you shatter all 3 crystals. He also winds up SOUL CHAINS that lock your two strongest towers until you click the chains off. Stun him to interrupt.",
-            MaxHp = 7200f, Speed = 0.75f, Armor = 0.3f, HeroDps = 40f, Radius = 0.9f, Gold = 300, LifeCost = 20,
+            MaxHp = 6000f, Speed = 0.7f, Armor = 0.25f, HeroDps = 34f, Radius = 0.9f, Gold = 300, LifeCost = 10,
             Body = Palette.Hex("#3A2A4A"), Undead = true, IsBoss = true, ShardChance = 1f
         };
 
@@ -338,7 +338,7 @@ namespace LastBastion
             Class = EnemyClass.Spectral, Stationary = true,
             Name = "Phylactery", ShortName = "Phylacteries", Mechanic = "Shields Malgrath while it stands",
             Intro = "Shatter the Phylacteries to break Malgrath's ward.",
-            MaxHp = 420f, Speed = 0f, Armor = 0.2f, HeroDps = 0f, Radius = 0.45f, Gold = 15, LifeCost = 0,
+            MaxHp = 300f, Speed = 0f, Armor = 0.1f, HeroDps = 0f, Radius = 0.45f, Gold = 15, LifeCost = 0,
             Body = Palette.Hex("#7AE0C8"), Undead = true, ShardChance = 0f
         };
 
@@ -733,6 +733,10 @@ namespace LastBastion
         public int StartGold = Balance.StartGold;
         /// <summary>Extra enemy health multiplier for this level (Level 3 has two roads, so each enemy is a bit weaker).</summary>
         public float HealthMult = 1f;
+        /// <summary>Extra lives on top of the difficulty's starting lives (Level 3: two roads leak more).</summary>
+        public int ExtraLives;
+        /// <summary>Multiplier on the end-of-wave gold bounty (Level 3 has to fortify two roads).</summary>
+        public float BountyMult = 1f;
         public Vector2 TutorialTowerSpot, TutorialHeroSpot;
 
         /// <summary>The final boss wave (for the F10 debug skip).</summary>
@@ -939,8 +943,10 @@ namespace LastBastion
             HeroStart = new Vector2(12f, 0f),
             HeroRespawn = new Vector2(15.5f, 0f),
             Gate = new Vector2(17f, 0f),
-            StartGold = 450,
-            HealthMult = 0.8f,
+            StartGold = 650,
+            HealthMult = 0.7f,
+            ExtraLives = 10,
+            BountyMult = 1.4f,
             Waves = new[]
             {
                 // 1-10: both armies on both roads. Grave Riders (4), Grave Shamans (6), Corpse Hurlers (9); Brakka + Varn (10).
@@ -968,14 +974,14 @@ namespace LastBastion
                 // 21-30: the Hollow Host at full strength, ending with Malgrath, the Hollow King.
                 W(N(Ir, 14, 0.7f), S(Bg, 4, 3f), N(GS, 3, 4f, 4f), S(Ba, 3, 4f, 4f)),
                 W(N(GR, 16, 0.45f), S(GR, 16, 0.45f), N(Dr, 3, 4f, 4f), S(Ne, 3, 4f, 4f)),
-                W(N(CH, 4, 3.5f), S(CH, 4, 3.5f), N(Be, 8, 1.5f, 4f), S(Wr, 16, 0.5f, 4f)),
+                W(N(CH, 3, 4f), S(CH, 2, 4.5f), N(Be, 6, 1.6f, 4f), S(Wr, 14, 0.55f, 4f)),
                 W(N(Go, 20, 0.4f), S(Gh, 28, 0.3f), N(GS, 3, 4f, 6f), S(GS, 3, 4f, 6f)),
                 W(N(Ir, 16, 0.6f), S(Bg, 6, 2.2f), N(Dr, 4, 3.5f, 2f), S(Ba, 4, 3.5f, 2f)),
-                W(N(Wo, 28, 0.3f), S(GR, 20, 0.35f), N(CH, 3, 4f, 6f), S(CH, 3, 4f, 6f)),
-                W(N(Be, 12, 1.2f), S(Sk, 40, 0.25f), N(GS, 4, 3f, 4f), S(Ne, 4, 4f, 4f)),
-                W(N(GR, 20, 0.35f), S(GR, 20, 0.35f), N(Ir, 14, 0.7f, 6f), S(Bg, 6, 2f, 6f)),
-                W(N(CH, 5, 3f), S(CH, 5, 3f), N(GS, 4, 3f, 2f), S(GS, 4, 3f, 2f), N(Go, 16, 0.4f, 8f), S(Wr, 16, 0.4f, 8f)),
-                W(N(EnemyType.Malgrath, 1, 1f, 4f), N(Ir, 12, 0.8f), S(GR, 14, 0.5f), S(Bg, 4, 3f, 8f), N(GS, 3, 5f, 10f), S(CH, 3, 5f, 12f))
+                W(N(Wo, 24, 0.35f), S(GR, 16, 0.4f), N(CH, 2, 4f, 6f), S(CH, 2, 4f, 6f)),
+                W(N(Be, 10, 1.3f), S(Sk, 32, 0.3f), N(GS, 3, 3.5f, 4f), S(Ne, 3, 4f, 4f)),
+                W(N(GR, 16, 0.4f), S(GR, 16, 0.4f), N(Ir, 12, 0.8f, 6f), S(Bg, 4, 2.5f, 6f)),
+                W(N(CH, 3, 3.5f), S(CH, 3, 3.5f), N(GS, 3, 3.5f, 2f), S(GS, 2, 3.5f, 2f), N(Go, 14, 0.45f, 8f), S(Wr, 14, 0.45f, 8f)),
+                W(N(EnemyType.Malgrath, 1, 1f, 4f), N(Ir, 8, 0.9f), S(GR, 10, 0.6f), S(Bg, 3, 3.5f, 8f), N(GS, 2, 6f, 10f), S(CH, 2, 6f, 12f))
             }
         };
 

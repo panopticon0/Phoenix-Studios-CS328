@@ -176,7 +176,7 @@ namespace LastBastion
             HeroUnit = Hero.Create(world, Level.HeroStart, Level.HeroRespawn, HeroData.Get(heroId));
 
             Gold = Level.StartGold;
-            MaxLives = Lives = GameSession.StartLives;
+            MaxLives = Lives = GameSession.StartLives + Level.ExtraLives;
             PowerCharges = Balance.DragonfireStartCharges;
             ReinforceCharges = Level.HasReinforcements ? Balance.ReinforceStartCharges : 0;
             WaveNumber = 0;
@@ -536,7 +536,7 @@ namespace LastBastion
                 AddGold(bonus);
                 AddPopup(Level.Gate + Vector2.up * 2.5f, "+" + bonus + " gold (early call)", Palette.Gold);
             }
-            if (WaveNumber > 0) AddGold(Balance.WaveBounty(WaveNumber));
+            if (WaveNumber > 0) AddGold(Mathf.RoundToInt(Balance.WaveBounty(WaveNumber) * Level.BountyMult));
             if (WaveNumber > 0 && WaveNumber % 5 == 0 && Level.HasReinforcements) AddReinforceCharge("Wave " + WaveNumber + " held");
 
             WaveNumber++;
@@ -728,14 +728,14 @@ namespace LastBastion
         {
             if (barrageTipShown) return;
             barrageTipShown = true;
-            Announce("Siege Barrage incoming!", "Their trebuchets are aiming at your towers and your hero: red rings show where the stones land. Move your hero out. Towers hit are knocked out for 4s (a Bannerhall's Warding Sigil protects them).", "Captain Brand", Palette.Bad, 8f);
+            Announce("Siege Barrage incoming!", "Their trebuchets are aiming at your towers and your hero: red rings show where the stones land. Move your hero out. Towers hit are knocked out for 3s (a Bannerhall's Warding Sigil protects them).", "Captain Brand", Palette.Bad, 8f);
         }
 
         public void OnPortcullisDropped()
         {
             if (gateTipShown) return;
             gateTipShown = true;
-            Announce("Portcullis down!", "Every enemy that reaches it stops and batters it for up to 8s. Hit the crowd with catapults and Dragonfire! It winches back up and resets in 35s.", "Captain Brand", Palette.HeroGlow, 7f);
+            Announce("Portcullis down!", "Every enemy that reaches it stops and batters it for up to 10s. Hit the crowd with catapults and Dragonfire! It winches back up and resets in 28s.", "Captain Brand", Palette.HeroGlow, 7f);
         }
 
         public void OnSpire()
