@@ -1,6 +1,10 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using UnityEngine;
+using Random = UnityEngine.Random;
+using Debug = UnityEngine.Debug;
 
 namespace LastBastion
 {
@@ -207,6 +211,65 @@ namespace LastBastion
 
         // ------------------------------------------------------------------ Map
 
+        // Load the terrain artwork for the current level
+        bool BuildMapArtwork()
+        {
+            string resourcePath;
+
+            if (Level.IsTutorial)
+            {
+                resourcePath = "Art/Maps/training";
+            }
+            else if (Marsh)
+            {
+                resourcePath = "Art/Maps/weeping_marsh";
+            }
+            else if (Siege)
+            {
+                resourcePath = "Art/Maps/siege_of_the_bastion";
+            }
+            else
+            {
+                resourcePath = "Art/Maps/ashen_pass";
+            }
+
+            Sprite mapSprite = Resources.Load<Sprite>(resourcePath);
+
+            if (mapSprite == null)
+            {
+                Debug.LogWarning("Missing map artwork: " + resourcePath);
+
+                return false;
+            }
+
+            // Create the map background
+            GameObject mapObject = new GameObject("MapArtwork");
+
+            mapObject.transform.SetParent(world, false);
+            mapObject.transform.localPosition = Vector3.zero;
+
+            SpriteRenderer mapRenderer =
+                mapObject.AddComponent<SpriteRenderer>();
+
+            mapRenderer.sprite = mapSprite;
+            mapRenderer.color = Color.white;
+            mapRenderer.sortingOrder = 0;
+
+            // Match the existing terrain dimensions
+            float width = MapBounds.width + 4f;
+            float height = MapBounds.height + 4f;
+
+            Vector2 spriteSize = mapSprite.bounds.size;
+
+            mapObject.transform.localScale = new Vector3(
+                width / spriteSize.x,
+                height / spriteSize.y,
+                1f
+            );
+
+            return true;
+        }
+
         void BuildMap()
         {
             Random.InitState(1107 + Level.Id);
@@ -217,12 +280,47 @@ namespace LastBastion
             Color roadEdgeC = marsh ? Palette.Hex("#3A3226") : siege ? Palette.Hex("#4A4440") : Palette.RoadEdge;
             Color roadC = marsh ? Palette.Hex("#5E5040") : siege ? Palette.Hex("#7A706A") : Palette.Road;
             Color pebbleC = marsh ? new Color(0.3f, 0.27f, 0.2f, 0.6f) : siege ? new Color(0.4f, 0.38f, 0.36f, 0.6f) : new Color(0.45f, 0.36f, 0.27f, 0.6f);
-            Art.Make("ground", world, Art.Square, groundC, Vector2.zero, new Vector2(MapBounds.width + 4f, MapBounds.height + 4f), 0);
+            // Create the textured battlefield
+            bool hasMapArtwork = BuildMapArtwork();
+
+            // Use the original ground if the artwork is missing
+            if (!hasMapArtwork)
+            {
+                Art.Make(
+                    "ground",
+                    world,
+                    Art.Square,
+                    groundC,
+                    Vector2.zero,
+                    new Vector2(
+                        MapBounds.width + 4f,
+                        MapBounds.height + 4f
+                    ),
+                    0
+                );
+            }
+            // Procedural terrain patches
             for (int i = 0; i < 26; i++)
             {
-                Vector2 p = new Vector2(Random.Range(-19f, 19f), Random.Range(-11f, 11f));
+                Vector2 p = new Vector2(
+                    Random.Range(-19f, 19f),
+                    Random.Range(-11f, 11f)
+                );
+
                 float s = Random.Range(3f, 7f);
-                Art.Make("patch", world, Art.Glow, patchC, p, new Vector2(s, s * 0.7f), 1);
+
+                if (!hasMapArtwork)
+                {
+                    Art.Make(
+                        "patch",
+                        world,
+                        Art.Glow,
+                        patchC,
+                        p,
+                        new Vector2(s, s * 0.7f),
+                        1
+                    );
+                }
             }
             for (int i = 0; i < 14; i++)
             {
@@ -304,11 +402,68 @@ namespace LastBastion
                 Art.Make("cryptDoor", world, Art.Square, Palette.Hex("#0E1410"), cave + Vector2.left * 1.3f, new Vector2(1.2f, 1.8f), 6);
                 Art.Make("cryptTop", world, Art.Triangle, Palette.Hex("#4A524C"), cave + new Vector2(-1.8f, 2.1f), new Vector2(2.8f, 1.2f), 6);
             }
-            else
-            {
-                Art.Make("caveGlow", world, Art.Glow, new Color(0.8f, 0.2f, 0.1f, 0.5f), cave + Vector2.left * 1.2f, new Vector2(5f, 5f), 4);
-                Art.Make("cave", world, Art.Circle, Palette.Hex("#120D0B"), cave + Vector2.left * 1.6f, new Vector2(3.4f, 3.4f), 5);
-            }
+                /*
+                else
+                {
+                    Art.Make("caveGlow", world, Art.Glow, new Color(0.8f, 0.2f, 0.1f, 0.5f), cave + Vector2.left * 1.2f, new Vector2(5f, 5f), 4);
+                    Art.Make("cave", world, Art.Circle, Palette.Hex("#120D0B"), cave + Vector2.left * 1.6f, new Vector2(3.4f, 3.4f), 5);
+                }
+                */
+                else
+                {
+                    Sprite tunnelSprite = Resources.Load<Sprite>(
+                        "Art/Maps/ashen_tunnel");
+
+                    if (tunnelSprite != null)
+                    {
+                        GameObject tunnelObject = new GameObject("EnemyTunnel");
+
+                        tunnelObject.transform.SetParent(world, false);
+
+                        float tunnelWidth = 5.5f;
+                        float tunnelHeight = 5.5f;
+
+                        // Align the tunnel opening with the road
+                        Vector2 tunnelPosition = new Vector2(
+                            cave.x - 1.4f,
+                            cave.y + 0.7f
+                        );
+
+                        tunnelObject.transform.localPosition = tunnelPosition;
+
+                        SpriteRenderer tunnelRenderer =
+                            tunnelObject.AddComponent<SpriteRenderer>();
+
+                        tunnelRenderer.sprite = tunnelSprite;
+                        tunnelRenderer.color = Color.white;
+                        tunnelRenderer.sortingOrder = 5;
+
+                        Vector2 spriteSize = tunnelSprite.bounds.size;
+
+                        tunnelObject.transform.localScale = new Vector3(
+                            tunnelWidth / spriteSize.x,
+                            tunnelHeight / spriteSize.y,
+                            1f
+                        );
+
+                        Debug.Log("Ashen tunnel loaded successfully.");
+                    }
+                    else
+                    {
+                        Debug.LogWarning("Missing tunnel: Art/Maps/ashen_tunnel");
+
+                        Art.Make(
+                            "cave",
+                            world,
+                            Art.Circle,
+                            Palette.Hex("#120D0B"),
+                            cave + Vector2.left * 1.6f,
+                            new Vector2(3.4f, 3.4f),
+                            5
+                        );
+                    }
+                }
+                   
             }
 
             // Hazards

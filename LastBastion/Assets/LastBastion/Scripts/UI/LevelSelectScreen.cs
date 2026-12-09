@@ -26,6 +26,23 @@ namespace LastBastion
 
         int pendingLevel = -1;     // campaign level waiting on a hero pick
         int heroChoice;
+        // Campaign artwork
+        Texture2D campaignBackground;
+        Texture2D[] levelArtwork;
+
+        // Completion star artwork
+        Texture2D starEmpty;
+        Texture2D starGold;
+
+        // Menu button artwork
+        Texture2D buttonNormal;
+        Texture2D buttonHover;
+        Texture2D buttonPressed;
+        Texture2D buttonAccent;
+
+        // Custom button styles
+        GUIStyle normalButtonStyle;
+        GUIStyle accentButtonStyle;
 
         void Start()
         {
@@ -35,6 +52,47 @@ namespace LastBastion
             Art.Make("glowL", transform, Art.Glow, new Color(0.88f, 0.42f, 0.15f, 0.25f), new Vector2(-6f, -4f), new Vector2(14f, 8f), 0);
             Art.Make("glowR", transform, Art.Glow, new Color(0.45f, 0.3f, 0.6f, 0.2f), new Vector2(7f, 3f), new Vector2(14f, 8f), 0);
             AudioManager.PlayMusic(Music.Title);
+            LoadCampaignArt();
+        }
+
+        // Load campaign menu artwork
+        void LoadCampaignArt()
+        {
+            campaignBackground = Resources.Load<Texture2D>(
+                "Art/LevelSelect/background");
+
+            levelArtwork = new Texture2D[Cards.Length];
+
+            levelArtwork[0] = Resources.Load<Texture2D>(
+                "Art/LevelSelect/training");
+
+            levelArtwork[1] = Resources.Load<Texture2D>(
+                "Art/LevelSelect/ashen_pass");
+
+            levelArtwork[2] = Resources.Load<Texture2D>(
+                "Art/LevelSelect/weeping_marsh");
+
+            levelArtwork[3] = Resources.Load<Texture2D>(
+                "Art/LevelSelect/siege_of_the_bastion");
+
+            starEmpty = Resources.Load<Texture2D>(
+                "Art/LevelSelect/star_empty");
+
+            starGold = Resources.Load<Texture2D>(
+                "Art/LevelSelect/star_gold");
+
+            // Reuse the title screen button artwork
+            buttonNormal = Resources.Load<Texture2D>(
+                "Art/Title/button_normal");
+
+            buttonHover = Resources.Load<Texture2D>(
+                "Art/Title/button_hover");
+
+            buttonPressed = Resources.Load<Texture2D>(
+                "Art/Title/button_pressed");
+
+            buttonAccent = Resources.Load<Texture2D>(
+                "Art/Title/button_accent");
         }
 
         void Update()
@@ -46,11 +104,89 @@ namespace LastBastion
             }
         }
 
+        // Custom campaign menu buttons
+        bool CampaignButton(
+            Rect rect,
+            string label,
+            BtnKind kind,
+            int fontSize)
+        {
+            if (buttonNormal == null ||
+                buttonHover == null ||
+                buttonPressed == null ||
+                buttonAccent == null)
+            {
+                return UI.Button(rect, label, kind, fontSize);
+            }
+
+            if (normalButtonStyle == null)
+            {
+                normalButtonStyle = new GUIStyle(GUI.skin.button);
+
+                normalButtonStyle.normal.background = buttonNormal;
+                normalButtonStyle.hover.background = buttonHover;
+                normalButtonStyle.active.background = buttonPressed;
+
+                normalButtonStyle.normal.textColor = Palette.Parchment;
+                normalButtonStyle.hover.textColor = Color.white;
+                normalButtonStyle.active.textColor = Palette.Parchment;
+
+                normalButtonStyle.alignment = TextAnchor.MiddleCenter;
+                normalButtonStyle.fontStyle = FontStyle.Bold;
+
+                normalButtonStyle.border = new RectOffset(
+                    0, 0, 0, 0
+                );
+
+                // Highlighted button style
+                accentButtonStyle = new GUIStyle(normalButtonStyle);
+
+                accentButtonStyle.normal.background = buttonAccent;
+                accentButtonStyle.hover.background = buttonAccent;
+
+                accentButtonStyle.normal.textColor = Palette.Ink;
+                accentButtonStyle.hover.textColor = Palette.Ink;
+            }
+
+            GUIStyle style;
+
+            if (kind == BtnKind.Accent)
+            {
+                style = accentButtonStyle;
+            }
+            else
+            {
+                style = normalButtonStyle;
+            }
+
+            style.fontSize = fontSize;
+
+            if (GUI.Button(rect, label, style))
+            {
+                AudioManager.Play(Sfx.Click);
+                return true;
+            }
+
+            return false;
+        }
+
         void OnGUI()
         {
             UI.Begin();
             UI.FrameStart();
-            float W = UI.W, H = UI.H;
+            float W = UI.W;
+            float H = UI.H;
+
+            // Draw the campaign background
+            if (campaignBackground != null)
+            {
+                GUI.DrawTexture(
+                    new Rect(0f, 0f, W, H),
+                    campaignBackground,
+                    ScaleMode.StretchToFill
+                );
+            }
+
             bool prevEnabled = GUI.enabled;
             GUI.enabled = pendingLevel < 0;   // the hero select overlay owns input while open
 
@@ -62,18 +198,34 @@ namespace LastBastion
             float cw = (total - 3f * gap) / 4f;
             float x0 = (W - total) * 0.5f;
             for (int i = 0; i < Cards.Length; i++)
-                DrawCard(Cards[i], new Rect(x0 + i * (cw + gap), 190f, cw, 580f));
+            {
+                Rect cardRect = new Rect(
+                    x0 + i * (cw + gap),
+                    190f,
+                    cw,
+                    580f
+                );
+
+                DrawCard(Cards[i], cardRect, levelArtwork[i]);
+            }
 
             DrawDifficulty(W);
 
-            if (UI.Button(new Rect(x0, H - 96f, 200f, 60f), "Back", BtnKind.Normal, 24)) SceneRouter.Go(SceneNames.Title);
+            if (CampaignButton(
+                new Rect(x0, H - 96f, 200f, 60f),
+                "Back",
+                BtnKind.Normal, 24))
+            {
+                SceneRouter.Go(SceneNames.Title);
+            }
             GUI.enabled = prevEnabled;
             if (pendingLevel >= 0) DrawHeroSelect(W, H);
             UI.FrameEnd();
         }
 
-        void DrawCard(LevelCard c, Rect r)
+        void DrawCard(LevelCard c, Rect r, Texture2D artwork)
         {
+            /*
             UI.Panel(r, c.Playable);
             Rect band = new Rect(r.x + 2f, r.y + 2f, r.width - 4f, 140f);
             UI.Rounded(band, new Color(c.Accent.r * 0.35f, c.Accent.g * 0.35f, c.Accent.b * 0.35f, 1f), 10f);
@@ -85,7 +237,40 @@ namespace LastBastion
             UI.Rounded(new Rect(bx + bw * 0.8f - 2f, by - 4f, 46f, 46f), Palette.Stone, 6f);
             UI.Disc(new Rect(bx + bw * 0.8f + 12f, by + 10f, 18f, 18f), Palette.Gold);
             for (int i = 0; i < 4; i++) UI.Disc(new Rect(bx + 6f + i * 20f, by + 30f, 12f, 12f), c.Accent);
+            */
+            UI.Panel(r, c.Playable);
 
+            // Battlefield artwork area
+            Rect band = new Rect(
+                r.x + 2f,
+                r.y + 2f,
+                r.width - 4f,
+                140f
+            );
+
+            if (artwork != null)
+            {
+                GUI.DrawTexture(
+                    band,
+                    artwork,
+                    ScaleMode.ScaleAndCrop
+                );
+            }
+            else
+            {
+                // Fallback if battlefield artwork is missing
+                Color fallbackColor = new Color(
+                    c.Accent.r * 0.35f,
+                    c.Accent.g * 0.35f,
+                    c.Accent.b * 0.35f,
+                    1f
+                );
+
+                UI.Rounded(band, fallbackColor, 10f);
+            }
+
+            // Artwork border
+            UI.Outline(band, c.Accent, 2f, 8f);
             float x = r.x + 20f, w = r.width - 40f;
             UI.Label(new Rect(x, r.y + 152f, w, 24f), c.Label + "  ·  " + c.Race.ToUpper(), UI.S(16, TextAnchor.MiddleLeft, FontStyle.Bold, c.Accent));
             UI.Label(new Rect(x, r.y + 180f, w, 80f), c.Name, UI.S(30, TextAnchor.UpperLeft, FontStyle.Bold, Palette.Parchment, true));
@@ -95,29 +280,113 @@ namespace LastBastion
             if (c.Playable)
             {
                 int stars = GameSession.GetStars(c.Id, GameSession.CurrentDifficulty);
+                /*
                 for (int i = 0; i < 3; i++)
                 {
                     Rect s = new Rect(x + i * 42f, r.y + 424f, 32f, 32f);
                     UI.Disc(s, i < stars ? Palette.Gold : new Color(1f, 1f, 1f, 0.08f));
                     UI.Circle(s, i < stars ? Palette.Hex("#FFE9A0") : Palette.PanelBorder, 2f);
                 }
+                */
+                // Display earned completion stars
+                for (int i = 0; i < 3; i++)
+                {
+                    Rect starRect = new Rect(
+                        x + i * 42f,
+                        r.y + 424f,
+                        32f,
+                        32f
+                    );
+
+                    Texture2D starTexture;
+
+                    if (i < stars)
+                    {
+                        starTexture = starGold;
+                    }
+                    else
+                    {
+                        starTexture = starEmpty;
+                    }
+
+                    if (starTexture != null)
+                    {
+                        GUI.DrawTexture(
+                            starRect,
+                            starTexture,
+                            ScaleMode.ScaleToFit
+                        );
+                    }
+                    else
+                    {
+                        // Fallback completion indicator
+                        Color starColor = i < stars
+                            ? Palette.Gold
+                            : Palette.Dim;
+
+                        UI.Label(
+                            starRect,
+                            "★",
+                            UI.S(
+                                28,
+                                TextAnchor.MiddleCenter,
+                                FontStyle.Bold,
+                                starColor
+                            )
+                        );
+                    }
+                }
                 UI.Label(new Rect(x + 134f, r.y + 424f, w - 134f, 32f), stars + "/3 on " + GameSession.CurrentDifficulty, UI.S(15, TextAnchor.MiddleLeft, FontStyle.Normal, Palette.Dim));
-                if (UI.Button(new Rect(x, r.yMax - 92f, w, 68f), c.Id == Levels.TutorialId ? "Train" : "Play", BtnKind.Accent, 28))
+                // Play or Train button
+                if (CampaignButton(
+                    new Rect(x, r.yMax - 92f, w, 68f),
+                    c.Id == Levels.TutorialId ? "Train" : "Play",
+                    BtnKind.Accent,
+                    28))
                 {
                     if (c.Id == Levels.TutorialId)
                     {
                         GameSession.SelectedLevel = c.Id;
                         SceneRouter.Go(SceneNames.Level1);
                     }
-                    else pendingLevel = c.Id;
+                    else
+                    {
+                        pendingLevel = c.Id;
+                    }
                 }
             }
             else
             {
-                Rect lockR = new Rect(x, r.yMax - 92f, w, 68f);
-                UI.Rounded(lockR, new Color(0f, 0f, 0f, 0.35f), 10f);
-                UI.Outline(lockR, Palette.PanelBorder, 2f, 10f);
-                UI.Label(lockR, "LOCKED\n<size=15><color=#A89A86>coming in the full release</color></size>", UI.S(21, TextAnchor.MiddleCenter, FontStyle.Bold, Palette.Dim));
+                Rect lockR = new Rect(
+                    x,
+                    r.yMax - 92f,
+                    w,
+                    68f
+                );
+
+                UI.Rounded(
+                    lockR,
+                    new Color(0f, 0f, 0f, 0.35f),
+                    10f
+                );
+
+                UI.Outline(
+                    lockR,
+                    Palette.PanelBorder,
+                    2f,
+                    10f
+                );
+
+                UI.Label(
+                    lockR,
+                    "LOCKED\n<size=15><color=#A89A86>coming in the full release</color></size>",
+                    UI.S(
+                        21,
+                        TextAnchor.MiddleCenter,
+                        FontStyle.Bold,
+                        Palette.Dim
+                    )
+                );
             }
         }
 
@@ -190,9 +459,19 @@ namespace LastBastion
             }
 
             float by = r.yMax - 92f;
-            if (UI.Button(new Rect(r.x + 40f, by, 200f, 64f), "Back", BtnKind.Normal, 24)) pendingLevel = -1;
+            if (CampaignButton(new Rect(r.x + 40f, by, 200f, 64f),
+                "Back",
+                BtnKind.Normal, 24))
+            {
+                pendingLevel = -1;
+            }
             var chosen = HeroData.Get(heroChoice);
-            if (UI.Button(new Rect(r.xMax - 40f - 380f, by, 380f, 64f), "Begin with " + chosen.ShortName, BtnKind.Accent, 26))
+
+            if (CampaignButton(
+                new Rect(r.xMax - 40f - 380f, by, 380f, 64f),
+                "Begin with " + chosen.ShortName,
+                BtnKind.Accent,
+                26))
             {
                 GameSession.SelectedHero = heroChoice;
                 GameSession.SelectedLevel = pendingLevel;
@@ -222,7 +501,10 @@ namespace LastBastion
                 var d = (Difficulty)i;
                 bool on = GameSession.CurrentDifficulty == d;
                 Rect b = new Rect(x0 + i * (bw + gap), y + 38f, bw, 56f);
-                if (UI.Button(b, names[i], on ? BtnKind.Accent : BtnKind.Ghost, 24)) GameSession.CurrentDifficulty = d;
+                if (CampaignButton(b, names[i], on ? BtnKind.Accent : BtnKind.Ghost, 24))
+                {
+                    GameSession.CurrentDifficulty = d;
+                }
             }
             int idx = (int)GameSession.CurrentDifficulty;
             UI.Label(new Rect(0f, y + 102f, W, 30f), notes[idx], UI.S(20, TextAnchor.MiddleCenter, FontStyle.Italic, Palette.Muted));
